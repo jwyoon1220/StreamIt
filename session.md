@@ -141,3 +141,55 @@
 - `core/README.md` (신규): security / concurrent / ipc 패키지 API 레퍼런스
 - `db/README.md` (신규): 환경변수, ops.json 형식, 실행 방법, 보안 특성, 아키텍처
 - `web/README.md` (신규): 실행 방법, application.yml 설정, UdsClient 호출 예시
+
+---
+
+## 2026-07-29 — 인증/인가 & 관리자 계정 관리 REST API 구현
+
+### Changed
+- `core/security/AesGcmCipher.kt` (신규): AES-256-GCM 암호화. 호출마다 새 IV(SecureRandom 12바이트) 생성. `fromBase64()` companion 팩토리.
+- `core/security/RsaJwtProvider.kt` (신규): RS256 JWT 발급/검증. JJWT 0.12.x. PEM 로드 또는 ephemeral RSA-2048 생성. `generateKeyPair()` / `fromPem()` companion.
+- `core/security/TokenStore.kt` (신규): Redis-like 인메모리 Refresh Token 스토어. ConcurrentHashMap + TTL. RTR family 폐기 지원.
+- `db/SchemaInitializer.kt` (신규): 기동 시 DDL 실행 (users, admin_invitations, audit_logs). `CREATE TABLE IF NOT EXISTS`.
+- `db/Main.kt`: `SchemaInitializer(sqlite).run()` 호출 추가.
+- `db/src/main/resources/ops.json`: 전면 교체. Users 8종 + Admin Invitations 4종 + Audit Logs 1종 + Songs 4종 + Commissions 4종 = 총 21 ops.
+- `web/build.gradle.kts`: `kotlinx-serialization-json`, `spring-boot-starter-validation` 추가.
+- `web/src/main/resources/application.yml`: jwt / crypto / ipc 설정으로 교체.
+- `web/.../common/ApiResponse.kt`, `AppException.kt`, `GlobalExceptionHandler.kt` (신규): 공통 응답 래퍼, 예외 계층, 전역 핸들러.
+- `web/.../common/IpcUtils.kt` (신규): `jsonParams`, `getString`, `getStringOrNull`, `getInt`, `sha256Hex`, `extractClientIp` 헬퍼.
+- `web/.../config/CryptoConfig.kt` (신규): `AesGcmCipher`, `HmacSigner`, `TokenStore`, `RateLimiter`, `IpBlocklist` Bean.
+- `web/.../config/RsaJwtConfig.kt` (신규): `RsaJwtProvider` Bean. PEM 미설정 시 ephemeral 키 경고 로그.
+- `web/.../config/SecurityConfig.kt` (신규): Spring Security stateless. 엔드포인트별 RBAC. `JwtAuthFilter` 등록.
+- `web/.../security/JwtAuthFilter.kt` (신규): Bearer 토큰 검증. 관리자 역할 IP claim 검증.
+- `web/.../security/StreamItUserDetails.kt` (신규): `userId`, `role` 보관. `SimpleGrantedAuthority` 반환.
+- `web/.../audit/AuditService.kt` (신규): 비동기 감사 로그. VirtualThread fire-and-forget.
+- `web/.../email/EmailNotificationService.kt` (신규): 콘솔 로그 stub. 초대 토큰은 여기서만 출력, API 응답에 미포함.
+- `web/.../auth/` (신규): `SignupRequest`, `LoginRequest`, `TokenResponse`, `RefreshRequest` DTO + `AuthService` + `AuthController`.
+- `web/.../admin/` (신규): `InviteRequest`, `AdminRegisterRequest` DTO + `AdminService` + `AdminController` + `AdminSeeder`.
+- `core/README.md`: `AesGcmCipher`, `RsaJwtProvider`, `TokenStore` 항목 추가.
+- `db/README.md`: 스키마 자동 생성 섹션 추가. ops 목록 21종으로 갱신.
+- `web/README.md`: JWT/crypto 설정 항목, REST API 엔드포인트 목록, 보안 아키텍처 표 추가.
+
+### Notes
+- 이메일은 DB에 평문으로 존재하지 않는다. HMAC 해시(검색용) + AES-GCM 암호문(복호화용) 분리 저장.
+- 루트 관리자 생성 API 없음. `AdminSeeder`(ApplicationRunner) + 환경변수 `ROOT_ADMIN_PASSWORD_HASH`(사전 BCrypt) 1회 시딩.
+- Refresh Token은 DB 대신 인메모리 `TokenStore`. 재시작 시 모든 세션 초기화.
+- 관리자 Access Token에는 `ip` claim 포함. `JwtAuthFilter`가 요청 IP와 매 요청마다 비교.
+- 토큰 재사용 탐지 시 동일 family 전체 즉시 폐기 + `TOKEN_REUSE_DETECTED` 감사 로그.
+
+---
+
+## 2026-07-29 — HTTP 요청/응답 파일 감사 로거 (AccessAuditFilter)
+
+### Changed
+- `web/logging/AccessAuditFilter.kt` (신규): 모든 HTTP 요청/응답을 JSON Lines 형식으로 파일에 기록하는 `OncePerRequestFilter`. `ContentCachingRequestWrapper` + `ContentCachingResponseWrapper` 사용. 민감 필드(password, refreshToken, accessToken 등) 자동 마스킹. `@Order(-200)`으로 Spring Security(-100) 앞에서 전체 라이프사이클 래핑.
+- `web/src/main/resources/logback-spring.xml` (신규): `AUDIT` named logger → `logs/audit.log` 롤링 파일 appender. 일별 롤링, 30일 보관, 2GB 상한. 기존 콘솔 출력은 Spring Boot 기본 설정 유지.
+- `web/src/main/resources/application.yml`: `audit.log-path: ${AUDIT_LOG_PATH:logs}` 추가.
+- `web/security/JwtAuthFilter.kt`: 인증 성공 시 `request.setAttribute("audit.userId", userId)` 추가. SecurityContext는 chain 반환 후 클리어되므로 request attribute로 userId 전달.
+- `web/README.md`: HTTP 감사 로그 섹션 추가 (로그 형식, 항목 설명, 마스킹 목록).
+
+### Notes
+- `AuditService`(도메인 이벤트 → DB audit_logs 테이블)와 완전히 별개. `AccessAuditFilter`는 모든 HTTP 요청을 인프라 레벨에서 파일 기록.
+- `AUDIT` logger는 `additivity="false"` — 콘솔에 출력되지 않아 로그 노이즈 없음.
+- 감사 로깅 실패(파일 쓰기 오류 등)는 메인 플로우에 영향 없음 (try/catch 격리).
+- 바이너리 응답(파일 다운로드 등)은 body를 `[binary: N bytes]`로 대체하여 가독성 유지.

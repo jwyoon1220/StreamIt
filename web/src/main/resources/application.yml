@@ -17,3 +17,6 @@ crypto:
 
 ipc:
   socket-path: /tmp/streamit-db.sock
+
+audit:
+  log-path: ${AUDIT_LOG_PATH:logs}

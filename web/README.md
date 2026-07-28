@@ -24,62 +24,88 @@ server:
   port: 8080
 
 jwt:
-  secret: change-this-secret-key-in-production  # 프로덕션에서 반드시 교체
-  expiration: 86400000                           # 토큰 유효기간 (ms), 기본 24h
+  private-key: ${JWT_PRIVATE_KEY_PEM:}      # PKCS#8 PEM 문자열. 빈 값 = ephemeral RSA-2048 (개발용, 재시작 시 토큰 무효)
+  public-key: ${JWT_PUBLIC_KEY_PEM:}         # X.509 PEM 문자열
+  access-expiration-ms: 900000              # 15분
+  refresh-expiration-ms: 604800000          # 7일
+
+crypto:
+  data-encryption-key: ${DATA_ENCRYPTION_KEY:}   # base64 AES-256 키 (32바이트). 빈 값 = ephemeral (개발용)
+  email-hmac-key: ${EMAIL_HMAC_KEY:}             # HMAC 시크릿. 이메일 검색 인덱스 생성에 사용. 빈 값 = ephemeral
 
 ipc:
-  socket-path: /tmp/streamit-db.sock            # db 프로세스의 UDS 소켓 경로
+  socket-path: /tmp/streamit-db.sock        # db 프로세스의 UDS 소켓 경로
 ```
 
 `ipc.socket-path`는 `db` 모듈의 `UDS_SOCKET_PATH` 환경변수와 일치해야 한다.
+
+### Root Admin 시딩 (환경변수)
+
+| 변수 | 설명 |
+|------|------|
+| `ROOT_ADMIN_EMAIL` | 루트 관리자 이메일 |
+| `ROOT_ADMIN_PASSWORD_HASH` | BCrypt cost=12로 사전 해싱된 비밀번호 (평문 절대 입력 금지) |
+
+서버 기동 시 `AdminSeeder`가 SUPER_ADMIN이 없을 때만 1회 자동 생성한다.
+
+---
+
+## REST API
+
+### 인증 (`/api/v1/auth`)
+
+| 메서드 | 경로 | 인증 | 설명 |
+|--------|------|------|------|
+| POST | `/signup` | Public | 회원가입 |
+| POST | `/login` | Public | 로그인 → Access/Refresh Token 발급 |
+| POST | `/refresh` | Public | Access Token 갱신 (RTR) |
+| POST | `/logout` | Public | Refresh Token 폐기 |
+
+**SignupRequest**: `{ "email": "...", "password": "...", "name": "..." }`
+- 비밀번호 규칙: 12자 이상, 대문자/소문자/숫자/특수문자 포함
+
+**TokenResponse**: `{ "accessToken": "...", "refreshToken": "...", "tokenType": "Bearer", "expiresIn": 900 }`
+
+### 관리자 (`/api/v1/admin`)
+
+| 메서드 | 경로 | 인증 | 설명 |
+|--------|------|------|------|
+| POST | `/invitations` | ROLE_SUPER_ADMIN | 관리자 초대 (토큰은 콘솔 로그에만 출력) |
+| POST | `/register` | Public | 초대 토큰으로 관리자 등록 (PENDING_APPROVAL 상태) |
+| PATCH | `/users/{userId}/approve` | ROLE_SUPER_ADMIN | 관리자 승인 (ACTIVE 전환) |
 
 ---
 
 ## db 모듈 호출
 
-비즈니스 로직에서 `UdsClient`를 주입받아 사용한다.
+`jsonParams` 헬퍼로 파라미터 맵을 구성하고 `UdsClient`로 전송한다.
 
 ```kotlin
 @Service
-class UserService(private val udsClient: UdsClient) {
+class SomeService(private val udsClient: UdsClient) {
 
-    fun findByEmail(email: String): DbResponse {
-        return udsClient.send(
-            DbRequest(
-                op = "FindUserByEmail",
-                params = mapOf("email" to JsonPrimitive(email))
-            )
+    fun findUser(emailHash: String): Map<String, JsonElement>? {
+        val response = udsClient.send(
+            DbRequest("FindUserByEmailHash", jsonParams("emailHash" to emailHash))
         )
-    }
-
-    fun createUser(username: String, email: String, passwordHash: String): DbResponse {
-        return udsClient.send(
-            DbRequest(
-                op = "CreateUser",
-                params = mapOf(
-                    "id"           to JsonPrimitive(UUID.randomUUID().toString()),
-                    "username"     to JsonPrimitive(username),
-                    "email"        to JsonPrimitive(email),
-                    "passwordHash" to JsonPrimitive(passwordHash),
-                    "createdAt"    to JsonPrimitive(Instant.now().toString())
-                )
-            )
-        )
+        return when (response) {
+            is DbResponse.Rows -> response.rows.firstOrNull()
+            is DbResponse.Failure -> throw RuntimeException(response.message)
+            else -> null
+        }
     }
 }
 ```
 
-응답 처리:
+Row에서 값 추출:
 
 ```kotlin
-when (val res = udsClient.send(request)) {
-    is DbResponse.Rows     -> res.rows.firstOrNull()    // Map<String, JsonElement>?
-    is DbResponse.Affected -> res.count                 // 영향받은 행 수
-    is DbResponse.Failure  -> throw RuntimeException(res.message)
-}
+val id    = row.getString("id")          // 없으면 RuntimeException
+val name  = row.getStringOrNull("name")  // 없으면 null
+val count = row.getInt("failed_attempts")
 ```
 
-사용 가능한 operation 목록과 파라미터는 `db/src/main/resources/ops.json` 참고.
+사용 가능한 operation 목록은 `db/src/main/resources/ops.json` 참고.
 
 ---
 
@@ -87,33 +113,54 @@ when (val res = udsClient.send(request)) {
 
 `UdsClient` Bean은 `IpcConfig`가 자동으로 등록한다. 별도 설정 불필요.
 
-```kotlin
-// IpcConfig.kt — 내부 구현, 직접 수정할 일 없음
-@Configuration
-class IpcConfig {
-    @Value("\${ipc.socket-path:/tmp/streamit-db.sock}")
-    private lateinit var socketPath: String
+---
 
-    @Bean fun udsClient(): UdsClient = UdsClient(socketPath)
-}
+## HTTP 감사 로그 (AccessAuditFilter)
+
+모든 HTTP 요청/응답을 `logs/audit.log`에 JSON Lines 형식으로 기록한다.
+
+### 로그 파일 위치
+
+기본: `logs/audit.log` — 환경변수 `AUDIT_LOG_PATH`로 디렉터리 변경 가능.  
+매일 자동 롤링(`audit.YYYY-MM-DD.log`), 30일 보관, 최대 2GB.
+
+### 로그 한 줄 예시
+
+```json
+{"timestamp":"2026-07-29T12:34:56.789Z","requestId":"a1b2c3d4e5f6a7b8","method":"POST","path":"/api/v1/auth/login","query":"","clientIp":"127.0.0.1","userAgent":"curl/7.79.1","userId":null,"requestBody":"{\"email\":\"user@example.com\",\"password\":\"***\"}","responseStatus":200,"responseBody":"{\"success\":true,\"data\":{\"accessToken\":\"***\",\"refreshToken\":\"***\",...}}","durationMs":145}
 ```
+
+### 기록 항목
+
+| 필드 | 설명 |
+|------|------|
+| `timestamp` | ISO-8601 UTC |
+| `requestId` | 요청별 고유 ID (응답 헤더 `X-Request-Id`에도 포함) |
+| `method` / `path` / `query` | HTTP 메서드, 경로, 쿼리 스트링 |
+| `clientIp` | X-Real-IP → X-Forwarded-For → remoteAddr 순 |
+| `userAgent` | User-Agent 헤더 |
+| `userId` | JWT 인증된 사용자 ID (비인증 요청은 null) |
+| `requestBody` | 최대 4096자. JSON/text만 기록; 바이너리는 `[binary: N bytes]` |
+| `responseStatus` | HTTP 상태 코드 |
+| `responseBody` | 최대 4096자. JSON/text만 기록 |
+| `durationMs` | 처리 소요 시간 (ms) |
+
+`password`, `refreshToken`, `accessToken`, `invitationToken`, `token` 필드 값은 자동으로 `***`로 마스킹된다.
 
 ---
 
-## 보안 유틸리티 (core 모듈에서 주입)
+## 보안 아키텍처
 
-```kotlin
-// JWT 예시
-val jwt = JwtProvider(secret = jwtSecret, expirationMs = jwtExpiration)
-val token = jwt.generate(subject = userId)
-
-// 비밀번호
-val hash = PasswordHasher.hash(plaintext)
-val ok   = PasswordHasher.verify(plaintext, hash)
-
-// Rate limiting
-val limiter = RateLimiter(maxTokens = 20, refillRatePerSecond = 1)
-if (!limiter.tryAcquire(clientIp)) { /* 429 */ }
-```
+| 항목 | 구현 |
+|------|------|
+| Access Token | RS256 JWT 15분, `RsaJwtProvider` |
+| Refresh Token | SHA-256 해시 인메모리 저장, RTR 패턴 |
+| 이메일/이름 암호화 | AES-256-GCM, `AesGcmCipher` |
+| 이메일 검색 인덱스 | HMAC-SHA256, `HmacSigner` |
+| 비밀번호 | BCrypt cost=12, `PasswordHasher` |
+| 브루트포스 방어 | 5회 실패 → 30분 잠금 |
+| 타이밍 공격 방지 | 사용자 없어도 dummy BCrypt 수행 |
+| 관리자 토큰 IP 바인딩 | JWT `ip` claim, 요청마다 검증 |
+| 감사 로그 | 비동기 VirtualThread, 실패해도 메인 플로우 무영향 |
 
 자세한 API는 `core/README.md` 참고.

@@ -8,7 +8,89 @@ StreamIt 공유 라이브러리. Spring 없는 순수 Kotlin/Java.
 
 ## security
 
-### JwtProvider
+### AesGcmCipher
+
+AES-256-GCM 대칭 암호화. 이메일/이름 등 민감 필드를 DB에 저장할 때 사용.
+
+```kotlin
+// 32바이트 키 (base64 인코딩된 환경변수에서 로드)
+val cipher = AesGcmCipher.fromBase64(base64Key)
+
+val encrypted = cipher.encrypt("user@example.com")
+// encrypted.ciphertext — base64 암호문
+// encrypted.iv         — base64 12바이트 IV (호출마다 새로 생성)
+
+val plaintext = cipher.decrypt(encrypted)
+```
+
+- 호출마다 새 IV(`SecureRandom` 12바이트) 생성 → 동일 평문이어도 암호문 다름.
+- GCM 태그 128비트. 무결성 검증 포함.
+- Spring Bean: `CryptoConfig.aesGcmCipher()` — `DATA_ENCRYPTION_KEY` 환경변수 로드.
+
+---
+
+### RsaJwtProvider
+
+RS256 JWT Access Token 발급 및 검증.
+
+```kotlin
+// 프로덕션: PEM 파일에서 로드
+val (privateKey, publicKey) = RsaJwtProvider.fromPem(privatePem, publicPem)
+val provider = RsaJwtProvider(privateKey, publicKey, accessExpirationMs = 900_000L)
+
+// 개발: ephemeral RSA-2048 생성
+val kp = RsaJwtProvider.generateKeyPair()
+val devProvider = RsaJwtProvider(kp.private as RSAPrivateKey, kp.public as RSAPublicKey, 900_000L)
+
+// 토큰 발급
+val token = provider.generateAccessToken(
+    subject = userId,
+    claims  = mapOf("role" to "ROLE_ADMIN", "ip" to clientIp)
+)
+
+// 토큰 검증
+val claims = provider.validateAccessToken(token)  // null if invalid/expired
+val subject = provider.subject(token)             // null if invalid
+```
+
+- JJWT 0.12.x, `Jwts.SIG.RS256` 명시.
+- Spring Bean: `RsaJwtConfig.rsaJwtProvider()` — PEM 미설정 시 ephemeral 키로 기동 (재시작 시 모든 토큰 무효).
+- `fromPem`: PKCS#8 private + X.509 public PEM. BouncyCastle 없이 순수 Java.
+
+---
+
+### TokenStore (Redis-like 인메모리 Refresh Token 스토어)
+
+Refresh Token Rotation(RTR) 패턴을 위한 인메모리 토큰 저장소.
+
+```kotlin
+val store = TokenStore(cleanupIntervalSeconds = 60)
+
+// 토큰 저장 (tokenHash = SHA-256(rawToken))
+store.put(tokenHash, userId, familyId = UUID.randomUUID().toString(),
+          ttlMs = 604_800_000L, ipAddress = "1.2.3.4", userAgent = "...")
+
+// 토큰 조회 — 만료 시 null, revoked 포함 Entry 반환 (재사용 탐지용)
+val entry = store.find(tokenHash)
+if (entry != null && entry.revoked) {
+    store.revokeFamily(entry.familyId)  // RTR: 같은 family 전체 폐기
+}
+
+// 단일 폐기 (RTR rotate 시 구 토큰)
+store.revoke(tokenHash)
+
+// family 전체 폐기 (토큰 재사용 탐지 시)
+store.revokeFamily(familyId)
+```
+
+- `ConcurrentHashMap` 기반. 60초마다 만료 Entry 자동 제거.
+- `revoked=true` Entry는 만료 전까지 보존 → 동일 토큰 재사용 시 탐지 가능.
+- Spring Bean: `CryptoConfig.tokenStore()`.
+- 서버 재시작 시 전체 초기화 → 재로그인 필요.
+
+---
+
+### JwtProvider (레거시 — deprecated)
 
 ```kotlin
 val jwt = JwtProvider(secret = "...", expirationMs = 86_400_000L)
@@ -19,8 +101,7 @@ val sub    = jwt.subject(token)    // null if invalid
 val expired = jwt.isExpired(token)
 ```
 
-- HS256. secret이 32바이트 미만이면 자동 패딩.
-- `validate()`는 예외를 던지지 않고 null을 반환한다.
+- HS256. 신규 코드에는 사용하지 않는다 — `RsaJwtProvider`(RS256)로 대체됨.
 
 ---
 

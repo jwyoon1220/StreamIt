@@ -2,6 +2,7 @@ package io.github.jwyoon1220.streamit.web.security
 
 import io.github.jwyoon1220.streamit.security.RsaJwtProvider
 import io.github.jwyoon1220.streamit.web.common.extractClientIp
+import io.github.jwyoon1220.streamit.web.logging.AccessAuditFilter
 import jakarta.servlet.FilterChain
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
@@ -37,6 +38,8 @@ class JwtAuthFilter(private val rsaJwtProvider: RsaJwtProvider) : OncePerRequest
                 val userDetails = StreamItUserDetails(userId, role)
                 val auth = UsernamePasswordAuthenticationToken(userDetails, null, userDetails.authorities)
                 SecurityContextHolder.getContext().authentication = auth
+                // expose userId for AccessAuditFilter (SecurityContext is cleared before our filter reads it)
+                request.setAttribute(AccessAuditFilter.ATTR_USER_ID, userId)
             }
         }
         filterChain.doFilter(request, response)

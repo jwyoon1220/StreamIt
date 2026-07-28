@@ -34,6 +34,20 @@ SQLITE_DB_PATH=./streamit.db UDS_SOCKET_PATH=/tmp/streamit-db.sock \
 
 ---
 
+## 스키마 자동 생성
+
+기동 시 `SchemaInitializer`가 DDL을 실행하여 테이블을 자동 생성한다 (`CREATE TABLE IF NOT EXISTS`).
+
+| 테이블 | 용도 |
+|--------|------|
+| `users` | 이메일/이름 AES-256-GCM 암호화, HMAC 이메일 인덱스, BCrypt 비밀번호 |
+| `admin_invitations` | 관리자 초대 (SHA-256 토큰 해시, 만료 시각) |
+| `audit_logs` | 이벤트 감사 로그 (USER_SIGNUP, LOGIN_SUCCESS 등) |
+| `songs` | 신청곡 |
+| `commissions` | 커미션 |
+
+---
+
 ## ops.json
 
 `db`가 허용하는 operation의 화이트리스트. 이 목록에 없는 op는 즉시 거부된다.
@@ -67,16 +81,47 @@ SQLITE_DB_PATH=./streamit.db UDS_SOCKET_PATH=/tmp/streamit-db.sock \
 
 ### 기본 번들 (classpath `/ops.json`)
 
+**Users**
+
 | Operation | Mode | 설명 |
 |-----------|------|------|
-| `FindUserByEmail` | QUERY | email → `id, password_hash` |
-| `FindUserById` | QUERY | id → `id, username, email, created_at` |
-| `CreateUser` | EXECUTE | 유저 생성 |
-| `UpdatePassword` | EXECUTE | 비밀번호 변경 |
+| `FindUserByEmailHash` | QUERY | HMAC 이메일 해시로 유저 조회 |
+| `FindUserById` | QUERY | id로 유저 전체 컬럼 조회 |
+| `CreateUser` | EXECUTE | 유저 생성 (암호화 이메일/이름, BCrypt 비밀번호) |
+| `UpdateUserStatus` | EXECUTE | 유저 상태(ACTIVE/LOCKED/PENDING_APPROVAL) 변경 |
+| `IncrementFailedAttempts` | EXECUTE | 로그인 실패 횟수 +1 |
+| `ResetUser` | EXECUTE | 실패 횟수 0 + locked_until NULL + status=ACTIVE 초기화 |
+| `LockUser` | EXECUTE | status=LOCKED + locked_until 설정 |
+| `CountSuperAdmins` | QUERY | ROLE_SUPER_ADMIN 유저 수 (루트 어드민 시딩 판단용) |
+
+**Admin Invitations**
+
+| Operation | Mode | 설명 |
+|-----------|------|------|
+| `CreateInvitation` | EXECUTE | 관리자 초대 레코드 생성 (24시간 유효) |
+| `FindInvitationByTokenHash` | QUERY | 토큰 해시로 초대 조회 (used 여부 포함) |
+| `FindActiveInvitationByEmailHash` | QUERY | 미사용 + 미만료 초대 조회 |
+| `MarkInvitationUsed` | EXECUTE | 초대 used=1 처리 |
+
+**Audit Logs**
+
+| Operation | Mode | 설명 |
+|-----------|------|------|
+| `CreateAuditLog` | EXECUTE | 감사 로그 기록 |
+
+**Songs**
+
+| Operation | Mode | 설명 |
+|-----------|------|------|
 | `AddSong` | EXECUTE | 신청곡 추가 |
 | `ListSongs` | QUERY | 스트리머별 미재생 신청곡 목록 |
 | `MarkSongPlayed` | EXECUTE | 재생 완료 처리 |
 | `RemoveSong` | EXECUTE | 신청곡 삭제 |
+
+**Commissions**
+
+| Operation | Mode | 설명 |
+|-----------|------|------|
 | `CreateCommission` | EXECUTE | 커미션 생성 |
 | `FindCommissionById` | QUERY | 커미션 단건 조회 |
 | `ListCommissions` | QUERY | 스트리머별 커미션 목록 |
