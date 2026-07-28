@@ -1,0 +1,54 @@
+package io.github.jwyoon1220.streamit.web.security
+
+import io.github.jwyoon1220.streamit.security.RsaJwtProvider
+import io.github.jwyoon1220.streamit.web.common.extractClientIp
+import jakarta.servlet.FilterChain
+import jakarta.servlet.http.HttpServletRequest
+import jakarta.servlet.http.HttpServletResponse
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken
+import org.springframework.security.core.context.SecurityContextHolder
+import org.springframework.stereotype.Component
+import org.springframework.web.filter.OncePerRequestFilter
+
+@Component
+class JwtAuthFilter(private val rsaJwtProvider: RsaJwtProvider) : OncePerRequestFilter() {
+
+    override fun doFilterInternal(
+        request: HttpServletRequest,
+        response: HttpServletResponse,
+        filterChain: FilterChain
+    ) {
+        val token = extractToken(request)
+        if (token != null) {
+            val claims = rsaJwtProvider.validateAccessToken(token)
+            if (claims != null) {
+                val userId = claims.subject
+                val role = claims["role"] as? String ?: ""
+
+                // For admin roles, enforce IP binding
+                if (role in ADMIN_ROLES) {
+                    val tokenIp = claims["ip"] as? String
+                    if (tokenIp != null && tokenIp != extractClientIp(request)) {
+                        response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "IP mismatch")
+                        return
+                    }
+                }
+
+                val userDetails = StreamItUserDetails(userId, role)
+                val auth = UsernamePasswordAuthenticationToken(userDetails, null, userDetails.authorities)
+                SecurityContextHolder.getContext().authentication = auth
+            }
+        }
+        filterChain.doFilter(request, response)
+    }
+
+    private fun extractToken(request: HttpServletRequest): String? {
+        val header = request.getHeader("Authorization") ?: return null
+        if (!header.startsWith("Bearer ")) return null
+        return header.removePrefix("Bearer ").trim()
+    }
+
+    companion object {
+        private val ADMIN_ROLES = setOf("ROLE_ADMIN", "ROLE_SUPER_ADMIN")
+    }
+}

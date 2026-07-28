@@ -1,0 +1,19 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: StreamIt-Web
+
+jwt:
+  private-key: ${JWT_PRIVATE_KEY_PEM:}
+  public-key: ${JWT_PUBLIC_KEY_PEM:}
+  access-expiration-ms: 900000       # 15 minutes
+  refresh-expiration-ms: 604800000   # 7 days
+
+crypto:
+  data-encryption-key: ${DATA_ENCRYPTION_KEY:}
+  email-hmac-key: ${EMAIL_HMAC_KEY:}
+
+ipc:
+  socket-path: /tmp/streamit-db.sock

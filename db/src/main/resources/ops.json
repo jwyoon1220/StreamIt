@@ -1,0 +1,114 @@
+{
+  "operations": {
+
+    "FindUserByEmailHash": {
+      "sql": "SELECT id, email_enc, email_iv, name_enc, name_iv, password_hash, role, status, failed_attempts, locked_until FROM users WHERE email_hash = ?",
+      "params": ["emailHash"],
+      "mode": "QUERY"
+    },
+    "FindUserById": {
+      "sql": "SELECT id, email_enc, email_iv, name_enc, name_iv, role, status, created_at FROM users WHERE id = ?",
+      "params": ["id"],
+      "mode": "QUERY"
+    },
+    "CreateUser": {
+      "sql": "INSERT INTO users (id, email_hash, email_enc, email_iv, name_enc, name_iv, password_hash, role, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+      "params": ["id", "emailHash", "emailEnc", "emailIv", "nameEnc", "nameIv", "passwordHash", "role", "status", "createdAt"],
+      "mode": "EXECUTE"
+    },
+    "UpdateUserStatus": {
+      "sql": "UPDATE users SET status = ? WHERE id = ?",
+      "params": ["status", "id"],
+      "mode": "EXECUTE"
+    },
+    "IncrementFailedAttempts": {
+      "sql": "UPDATE users SET failed_attempts = failed_attempts + 1 WHERE id = ?",
+      "params": ["id"],
+      "mode": "EXECUTE"
+    },
+    "ResetUser": {
+      "sql": "UPDATE users SET status = 'ACTIVE', failed_attempts = 0, locked_until = NULL WHERE id = ?",
+      "params": ["id"],
+      "mode": "EXECUTE"
+    },
+    "LockUser": {
+      "sql": "UPDATE users SET status = 'LOCKED', failed_attempts = 0, locked_until = ? WHERE id = ?",
+      "params": ["lockedUntil", "id"],
+      "mode": "EXECUTE"
+    },
+    "CountSuperAdmins": {
+      "sql": "SELECT COUNT(*) as count FROM users WHERE role = 'ROLE_SUPER_ADMIN'",
+      "params": [],
+      "mode": "QUERY"
+    },
+
+    "CreateInvitation": {
+      "sql": "INSERT INTO admin_invitations (id, email_hash, email_enc, email_iv, role, token_hash, expires_at, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+      "params": ["id", "emailHash", "emailEnc", "emailIv", "role", "tokenHash", "expiresAt", "createdBy", "createdAt"],
+      "mode": "EXECUTE"
+    },
+    "FindInvitationByTokenHash": {
+      "sql": "SELECT id, email_hash, email_enc, email_iv, role, expires_at, used FROM admin_invitations WHERE token_hash = ?",
+      "params": ["tokenHash"],
+      "mode": "QUERY"
+    },
+    "FindActiveInvitationByEmailHash": {
+      "sql": "SELECT id FROM admin_invitations WHERE email_hash = ? AND used = 0 AND expires_at > ?",
+      "params": ["emailHash", "now"],
+      "mode": "QUERY"
+    },
+    "MarkInvitationUsed": {
+      "sql": "UPDATE admin_invitations SET used = 1 WHERE id = ?",
+      "params": ["id"],
+      "mode": "EXECUTE"
+    },
+
+    "CreateAuditLog": {
+      "sql": "INSERT INTO audit_logs (id, event_type, user_id, performing_admin_id, ip_address, user_agent, created_at, details) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+      "params": ["id", "eventType", "userId", "performingAdminId", "ipAddress", "userAgent", "createdAt", "details"],
+      "mode": "EXECUTE"
+    },
+
+    "AddSong": {
+      "sql": "INSERT INTO songs (id, streamer_id, title, artist, requested_by, played, created_at) VALUES (?, ?, ?, ?, ?, 0, ?)",
+      "params": ["id", "streamerId", "title", "artist", "requestedBy", "createdAt"],
+      "mode": "EXECUTE"
+    },
+    "ListSongs": {
+      "sql": "SELECT id, streamer_id, title, artist, requested_by, played, created_at FROM songs WHERE streamer_id = ? AND played = 0 ORDER BY created_at ASC",
+      "params": ["streamerId"],
+      "mode": "QUERY"
+    },
+    "MarkSongPlayed": {
+      "sql": "UPDATE songs SET played = 1 WHERE id = ?",
+      "params": ["songId"],
+      "mode": "EXECUTE"
+    },
+    "RemoveSong": {
+      "sql": "DELETE FROM songs WHERE id = ?",
+      "params": ["songId"],
+      "mode": "EXECUTE"
+    },
+
+    "CreateCommission": {
+      "sql": "INSERT INTO commissions (id, streamer_id, title, description, price, status, created_at) VALUES (?, ?, ?, ?, ?, 'OPEN', ?)",
+      "params": ["id", "streamerId", "title", "description", "price", "createdAt"],
+      "mode": "EXECUTE"
+    },
+    "FindCommissionById": {
+      "sql": "SELECT id, streamer_id, title, description, price, status, created_at FROM commissions WHERE id = ?",
+      "params": ["id"],
+      "mode": "QUERY"
+    },
+    "ListCommissions": {
+      "sql": "SELECT id, streamer_id, title, description, price, status, created_at FROM commissions WHERE streamer_id = ? ORDER BY created_at DESC",
+      "params": ["streamerId"],
+      "mode": "QUERY"
+    },
+    "UpdateCommissionStatus": {
+      "sql": "UPDATE commissions SET status = ? WHERE id = ?",
+      "params": ["status", "commissionId"],
+      "mode": "EXECUTE"
+    }
+  }
+}
