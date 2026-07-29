@@ -15,6 +15,25 @@ subprojects {
     }
 }
 
+tasks.register("buildJars") {
+    group = "build"
+    description = "Builds executable JARs for :web and :db and copies them to root build/libs/."
+    dependsOn(":web:bootJar", ":db:fatJar")
+    doLast {
+        val outDir = rootProject.layout.buildDirectory.dir("libs").get().asFile
+        outDir.mkdirs()
+        val webJar = project(":web").tasks.getByName<AbstractArchiveTask>("bootJar").archiveFile.get().asFile
+        val dbJar  = project(":db").tasks.getByName<AbstractArchiveTask>("fatJar").archiveFile.get().asFile
+        webJar.copyTo(File(outDir, "streamit-web.jar"), overwrite = true)
+        dbJar.copyTo(File(outDir, "streamit-db.jar"), overwrite = true)
+        println("==========================================================")
+        println(" JARs written to: ${outDir.absolutePath}")
+        println("  streamit-web.jar  (${webJar.length() / 1048576} MB)")
+        println("  streamit-db.jar   (${dbJar.length() / 1024} KB)")
+        println("==========================================================")
+    }
+}
+
 tasks.register("runAll") {
     group = "application"
     description = "Runs both the DB service and the Web application concurrently with real-time log streaming."

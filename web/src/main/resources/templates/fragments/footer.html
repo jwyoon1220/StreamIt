@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+    <footer th:fragment="footer" class="footer">
+        <div class="footer-grid">
+            <div class="footer-col">
+                <h4>Stream It!</h4>
+                <p style="font-size: 0.85rem; color: var(--text-muted); margin-top: 0.5rem;">
+                    <span class="ko-only">스트리머의 방송 활동을 돕는 노래책 관리 및 커미션 매칭 서비스.</span>
+                    <span class="en-only">Song request management and commission matching service for streamers.</span>
+                </p>
+            </div>
+            <div class="footer-col">
+                <h4><span class="ko-only">바로가기</span><span class="en-only">Links</span></h4>
+                <ul>
+                    <li><a href="/security"><span class="ko-only">보안 정책</span><span class="en-only">Security Policy</span></a></li>
+                    <li><a href="/license"><span class="ko-only">라이선스 (GNU GPL 3.0)</span><span class="en-only">License (GNU GPL 3.0)</span></a></li>
+                    <li><a href="/open-license"><span class="ko-only">오픈소스 & 아키텍처</span><span class="en-only">Open Source &amp; Architecture</span></a></li>
+                </ul>
+            </div>
+            <div class="footer-col">
+                <h4><span class="ko-only">법적 고지</span><span class="en-only">Legal</span></h4>
+                <ul>
+                    <li><a href="/terms"><span class="ko-only">이용약관</span><span class="en-only">Terms of Service</span></a></li>
+                    <li><a href="/privacy"><span class="ko-only">개인정보처리방침</span><span class="en-only">Privacy Policy</span></a></li>
+                </ul>
+            </div>
+            <div class="footer-col">
+                <h4><span class="ko-only">연락처</span><span class="en-only">Contact</span></h4>
+                <p style="font-size: 0.85rem; color: var(--text-secondary);">
+                    <a href="mailto:contact@parin.asia" style="color: var(--primary);">contact@parin.asia</a>
+                </p>
+            </div>
+        </div>
+        <div class="footer-bottom">
+            <p>&copy; 2026 Stream It!. <span class="ko-only">소스코드는 GNU GPL 3.0 라이선스로 배포됩니다.</span><span class="en-only">All code licensed under GNU GPL 3.0.</span></p>
+            <p><span class="ko-only">기타 저작물: CC BY-NC-SA 4.0</span><span class="en-only">Other assets: CC BY-NC-SA 4.0</span></p>
+        </div>
+        <script th:src="@{/js/app.js}"></script>
+    </footer>
+</body>
+</html>

@@ -242,6 +242,19 @@
 
 ---
 
+## 2026-07-29 — buildJars 태스크 추가
+
+### Changed
+- `build.gradle.kts` (root): `buildJars` 태스크 추가 — `:web:bootJar` + `:db:fatJar` 를 의존하고, 결과물을 루트 `build/libs/streamit-web.jar` / `streamit-db.jar`로 복사.
+- `db/build.gradle.kts`: `fatJar` 태스크 추가 — 모든 `runtimeClasspath` 의존성을 zipTree로 인라인하는 self-contained executable JAR.
+
+### Notes
+- 실행 명령: `./gradlew buildJars`
+- 출력 위치: `<root>/build/libs/streamit-web.jar` (Spring Boot fat JAR, ~60 MB), `streamit-db.jar` (~43 MB)
+- `db`는 Spring Boot가 없으므로 Shadow 플러그인 없이 `Jar` 태스크 + `zipTree` 방식으로 fat JAR 생성. `duplicatesStrategy = EXCLUDE`로 중복 파일 처리.
+
+---
+
 ## 2026-07-29 — ops.json 기반 동적 DB 스키마 초기화 전환
 
 ### Changed

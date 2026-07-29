@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/header :: head('어드민 로그인')}"></head>
+<body>
+    <div id="app">
+        <header th:replace="~{fragments/header :: header}"></header>
+        <main class="main-content">
+            <div class="auth-container glass-card">
+                <div class="auth-header">
+                    <h2>어드민 시스템 로그인</h2>
+                    <p style="color: var(--text-muted); font-size: 0.9rem;">Stream It! 관리자 패널 인증</p>
+                </div>
+                
+                <div class="alert alert-info" style="font-size:0.8rem; line-height:1.4; display: block;">
+                    <strong>초기 어드민 계정 안내:</strong><br>
+                    아이디(이메일): <code>me@parin.asia</code><br>
+                    비밀번호: <code>!cjsqnrk82</code>
+                </div>
+                
+                <div id="admin-alert-container"></div>
+                
+                <form id="admin-login-form">
+                    <div class="form-group">
+                        <label for="admin-email">관리자 이메일</label>
+                        <input type="email" id="admin-email" class="form-input" value="me@parin.asia" placeholder="me@parin.asia" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="admin-password">비밀번호</label>
+                        <div class="input-wrapper">
+                            <input type="password" id="admin-password" class="form-input has-pw-toggle" value="!cjsqnrk82" placeholder="••••••••••••" autocomplete="current-password" required>
+                            <button type="button" class="pw-toggle" data-action="toggle-password" data-target="admin-password" aria-label="비밀번호 표시"></button>
+                        </div>
+                    </div>
+                    
+                    <button type="submit" class="form-submit-btn" style="background: linear-gradient(90deg, var(--primary) 0%, #a855f7 100%);">
+                        관리자 로그인
+                    </button>
+                </form>
+            </div>
+        </main>
+        <footer th:replace="~{fragments/footer :: footer}"></footer>
+    </div>
+</body>
+</html>

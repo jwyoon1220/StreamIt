@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/header :: head('홈')}"></head>
+<body>
+    <div id="app">
+        <header th:replace="~{fragments/header :: header}"></header>
+        <main class="main-content">
+            <section class="hero-section">
+                <h1 class="hero-title">
+                    <span class="ko-only">스트리머를 위한 방송 지원 플랫폼</span>
+                    <span class="en-only">Broadcasting Support Platform for Streamers</span>
+                </h1>
+                <p class="hero-subtitle">
+                    <span class="ko-only">신청곡 노래책부터 커미션 매칭까지.<br>스트리머의 방송 활동을 더 편리하게 만들어 드립니다.</span>
+                    <span class="en-only">From managing song requests to commission matchmaking.<br>Helping streamers focus on what they love — streaming.</span>
+                </p>
+                <div class="hero-cta">
+                    <a href="/signup" class="btn btn-primary">
+                        <span class="ko-only">지금 무료 회원가입</span>
+                        <span class="en-only">Get started for free</span>
+                    </a>
+                    <a href="/security" class="btn btn-secondary">
+                        <span class="ko-only">보안 정책</span>
+                        <span class="en-only">Security policy</span>
+                    </a>
+                </div>
+            </section>
+
+            <div class="feature-grid">
+                <div class="feature-card">
+                    <div class="feature-icon">🎵</div>
+                    <h3>
+                        <span class="ko-only">노래책 신청곡 관리</span>
+                        <span class="en-only">Song Request Book</span>
+                    </h3>
+                    <p>
+                        <span class="ko-only">방송 중 시청자의 신청곡을 실시간으로 접수하고, 재생 완료 목록을 깔끔하게 관리할 수 있습니다.</span>
+                        <span class="en-only">Accept live song requests from viewers during your stream and keep your playlist neatly organized.</span>
+                    </p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon">💼</div>
+                    <h3>
+                        <span class="ko-only">커미션 매칭 시스템</span>
+                        <span class="en-only">Commission Matching</span>
+                    </h3>
+                    <p>
+                        <span class="ko-only">스트리머와 의뢰자를 안전하게 연결해 커미션 현황을 투명하게 관리합니다.</span>
+                        <span class="en-only">Securely connect streamers with clients and manage commission status in a transparent way.</span>
+                    </p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon">🛡️</div>
+                    <h3>
+                        <span class="ko-only">개인정보 보호</span>
+                        <span class="en-only">Privacy Protection</span>
+                    </h3>
+                    <p>
+                        <span class="ko-only">개인정보는 암호화되어 안전하게 보관되며, 보안 취약점 신고 채널을 운영합니다. <a href="/security" style="color:var(--primary);">보안 정책 →</a></span>
+                        <span class="en-only">Personal data is encrypted and stored safely. We also maintain a responsible disclosure channel. <a href="/security" style="color:var(--primary);">Security policy →</a></span>
+                    </p>
+                </div>
+            </div>
+        </main>
+        <footer th:replace="~{fragments/footer :: footer}"></footer>
+    </div>
+</body>
+</html>

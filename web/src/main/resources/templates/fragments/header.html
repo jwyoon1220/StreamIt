@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:fragment="head(title)">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title th:text="${title} + ' | Stream It!'">Stream It!</title>
+    <link href="https://fonts.googleapis.com/css2?family=Pretendard:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+    <link rel="icon" type="image/x-icon" th:href="@{/favicon.ico}">
+</head>
+<body>
+    <header th:fragment="header" class="navbar">
+        <a href="/" class="nav-brand">
+            <svg class="brand-logo" width="32" height="32" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" style="vertical-align: middle;">
+              <rect width="32" height="32" rx="8" fill="url(#brand-grad)" />
+              <path d="M12 9.5L22 16L12 22.5V9.5Z" fill="white" />
+              <circle cx="23" cy="23" r="6" fill="#10B981" />
+              <path d="M23 20V23L21.5 24L23 26" stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+              <defs>
+                <linearGradient id="brand-grad" x1="0" y1="0" x2="32" y2="32" gradientUnits="userSpaceOnUse">
+                  <stop stop-color="#6366F1" />
+                  <stop offset="1" stop-color="#A855F7" />
+                </linearGradient>
+              </defs>
+            </svg>
+            <span>Stream It!</span>
+        </a>
+        <button id="hamburger" class="hamburger" data-action="hamburger" aria-label="메뉴 열기" aria-expanded="false">
+            <span></span><span></span><span></span>
+        </button>
+        <nav class="nav-links">
+            <a href="/" th:classappend="${activeNav == 'home'} ? 'active' : ''" class="nav-item">홈</a>
+            
+            <a href="/admin-dashboard" class="nav-item admin-only" style="display:none;" th:classappend="${activeNav == 'dashboard'} ? 'active' : ''">대시보드</a>
+            <a href="/admin-invitations" class="nav-item admin-only" style="display:none;" th:classappend="${activeNav == 'invitations'} ? 'active' : ''">초대 생성</a>
+            
+            <button id="lang-toggle" class="lang-toggle-btn" data-action="toggle-lang" title="Switch to English">EN</button>
+            <button id="theme-toggle" class="theme-toggle-btn" data-action="toggle-theme"></button>
+            
+            <span class="user-badge auth-only" style="display:none; margin-right: 0.5rem; font-size: 0.85rem; color: var(--primary-light);"></span>
+            <button class="nav-item auth-only" style="display:none; background:none; border:none; cursor:pointer; font-size:0.9rem;" data-action="logout">로그아웃</button>
+            
+            <a href="/login" class="nav-item unauth-only" style="display:none;" th:classappend="${activeNav == 'login'} ? 'active' : ''">로그인</a>
+            <a href="/signup" class="nav-btn unauth-only" style="display:none;">시작하기</a>
+        </nav>
+    </header>
+</body>
+</html>

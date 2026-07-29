@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/header :: head('회원가입')}"></head>
+<body>
+    <div id="app">
+        <header th:replace="~{fragments/header :: header}"></header>
+        <main class="main-content">
+            <div class="auth-container glass-card">
+                <div class="auth-header">
+                    <h2>회원가입</h2>
+                    <p style="color: var(--text-muted); font-size: 0.9rem;">Stream It! 신규 계정 생성</p>
+                </div>
+                
+                <div class="auth-tabs">
+                    <div class="auth-tab" data-action="switch-auth-tab" data-tab="login">로그인</div>
+                    <div class="auth-tab active" data-action="switch-auth-tab" data-tab="signup">회원가입</div>
+                </div>
+                
+                <div id="auth-alert-container"></div>
+                
+                <form id="auth-form" data-type="signup" autocomplete="on">
+                    <!-- Step 1: Email + OTP -->
+                    <div class="form-group">
+                        <label for="auth-email">이메일 주소</label>
+                        <div class="input-wrapper">
+                            <input type="email" id="auth-email" class="form-input" placeholder="user@example.com"
+                                   autocomplete="email" required>
+                            <button type="button" class="input-action-btn" data-action="request-verification-code">인증 요청</button>
+                        </div>
+                    </div>
+
+                    <!-- Hidden until code is sent -->
+                    <div class="form-group" id="group-code">
+                        <label for="auth-code">이메일 인증 코드 (6자리)</label>
+                        <input type="text" id="auth-code" class="form-input" placeholder="000000"
+                               maxlength="6" inputmode="numeric" pattern="[0-9]{6}" autocomplete="one-time-code">
+                        <div class="otp-meta">
+                            <span id="otp-timer" class="otp-timer"></span>
+                            <button type="button" id="otp-resend-btn" class="otp-resend-btn"
+                                    data-action="otp-resend" disabled>재전송</button>
+                        </div>
+                    </div>
+
+                    <!-- Step 2: Nickname -->
+                    <div class="form-group">
+                        <label for="auth-name">닉네임</label>
+                        <input type="text" id="auth-name" class="form-input" placeholder="streamit_user"
+                               autocomplete="nickname" required>
+                    </div>
+
+                    <!-- Step 3: Chzzk channel URL -->
+                    <div class="form-group">
+                        <label for="auth-chzzk">
+                            <span class="ko-only">치지직 채널 URL</span>
+                            <span class="en-only">Chzzk Channel URL</span>
+                        </label>
+                        <input type="url" id="auth-chzzk" class="form-input"
+                               placeholder="https://chzzk.naver.com/60fb5e10c853547eb68a0eac79863a7d"
+                               autocomplete="off" required>
+                        <p style="font-size: 0.8rem; color: var(--text-muted); margin-top: 0.3rem;">
+                            <span class="ko-only">치지직 채널 페이지 URL을 입력해 주세요.</span>
+                            <span class="en-only">Enter your Chzzk channel page URL.</span>
+                        </p>
+                    </div>
+
+                    <!-- Step 5: Password + strength -->
+                    <div class="form-group">
+                        <label for="auth-password">비밀번호</label>
+                        <div class="input-wrapper">
+                            <input type="password" id="auth-password" class="form-input has-pw-toggle"
+                                   placeholder="••••••••••••" autocomplete="new-password" required>
+                            <button type="button" class="pw-toggle" data-action="toggle-password"
+                                    data-target="auth-password" aria-label="비밀번호 표시"></button>
+                        </div>
+                        <div class="pw-strength-bar"><div id="pw-strength-fill" class="pw-strength-fill"></div></div>
+                        <p id="pw-hint" class="pw-hint">12자 이상, 대소문자 · 숫자 · 특수문자 포함</p>
+                    </div>
+
+                    <button type="submit" class="form-submit-btn">회원가입 완료</button>
+                </form>
+            </div>
+        </main>
+        <footer th:replace="~{fragments/footer :: footer}"></footer>
+    </div>
+</body>
+</html>

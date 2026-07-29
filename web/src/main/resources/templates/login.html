@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/header :: head('로그인')}"></head>
+<body>
+    <div id="app">
+        <header th:replace="~{fragments/header :: header}"></header>
+        <main class="main-content">
+            <div class="auth-container glass-card">
+                <div class="auth-header">
+                    <h2>환영합니다</h2>
+                    <p style="color: var(--text-muted); font-size: 0.9rem;">Stream It! 서비스 계정 로그인</p>
+                </div>
+                
+                <div class="auth-tabs">
+                    <div class="auth-tab active" data-action="switch-auth-tab" data-tab="login">로그인</div>
+                    <div class="auth-tab" data-action="switch-auth-tab" data-tab="signup">회원가입</div>
+                </div>
+                
+                <div id="auth-alert-container"></div>
+                
+                <form id="auth-form" data-type="login">
+                    <div class="form-group">
+                        <label for="auth-email">이메일 주소</label>
+                        <div class="input-wrapper">
+                            <input type="email" id="auth-email" class="form-input" placeholder="user@example.com" required>
+                        </div>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="auth-password">비밀번호</label>
+                        <div class="input-wrapper">
+                            <input type="password" id="auth-password" class="form-input has-pw-toggle" placeholder="••••••••••••" autocomplete="current-password" required>
+                            <button type="button" class="pw-toggle" data-action="toggle-password" data-target="auth-password" aria-label="비밀번호 표시"></button>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="form-submit-btn">로그인</button>
+                </form>
+                
+                <div style="text-align: center; margin-top: 1.5rem; font-size: 0.85rem;">
+                    <a href="/admin-login" style="color: var(--text-muted); text-decoration: none;">어드민 계정으로 로그인하시겠습니까?</a>
+                </div>
+            </div>
+        </main>
+        <footer th:replace="~{fragments/footer :: footer}"></footer>
+    </div>
+</body>
+</html>

@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/header :: head('라이선스')}"></head>
+<body>
+    <div id="app">
+        <header th:replace="~{fragments/header :: header}"></header>
+        <main class="main-content">
+            <div class="document-container glass-card">
+                <h1 class="document-title">GNU GPL 3.0 License (라이선스 전문)</h1>
+                <div class="document-content">
+                    <div class="alert alert-info" style="display: block;">
+                        <strong>라이선스 고지:</strong> Stream It! 프로젝트의 모든 코드, 스크립트 및 웹 인터페이스 구성 요소는 GNU General Public License v3.0 라이선스 규정을 준수합니다.
+                    </div>
+                    <pre style="max-height: 400px; overflow-y: scroll; font-size: 0.8rem; line-height: 1.4;">
+GNU GENERAL PUBLIC LICENSE
+Version 3, 29 June 2007
+
+Copyright (C) 2007 Free Software Foundation, Inc. &lt;https://fsf.org/&gt;
+Everyone is permitted to copy and distribute verbatim copies
+of this license document, but changing it is not allowed.
+
+                            Preamble
+
+The GNU General Public License is a free, copyleft license for
+software and other kinds of works.
+
+The licenses for most software and other practical works are designed
+to take away your freedom to share and change the works.  By contrast,
+the GNU General Public License is intended to guarantee your freedom to
+share and change all versions of a program--to make sure it remains free
+software for all its users.
+                    </pre>
+                </div>
+            </div>
+        </main>
+        <footer th:replace="~{fragments/footer :: footer}"></footer>
+    </div>
+</body>
+</html>

@@ -28,3 +28,17 @@ dependencies {
 kotlin {
     jvmToolchain(21)
 }
+
+tasks.register<Jar>("fatJar") {
+    group = "build"
+    description = "Assembles a self-contained executable JAR for the db module."
+    archiveClassifier.set("all")
+    manifest {
+        attributes["Main-Class"] = application.mainClass.get()
+    }
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    from(sourceSets.main.get().output)
+    from({
+        configurations.runtimeClasspath.get().map { if (it.isDirectory) it else zipTree(it) }
+    })
+}

@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/header :: head('개인정보처리방침')}"></head>
+<body>
+    <div id="app">
+        <header th:replace="~{fragments/header :: header}"></header>
+        <main class="main-content">
+            <div class="document-container glass-card">
+                <h1 class="document-title">개인정보처리방침</h1>
+                <div class="document-content">
+                    <h2>1. 개인정보 수집 항목 및 목적</h2>
+                    <p>Stream It! 서비스는 최소한의 개인정보만을 수집하며, 수집된 정보는 서비스 제공, 본인 인증 및 고객 지원 목적으로만 활용됩니다.</p>
+                    
+                    <h2>2. 개인정보의 보유 및 파기 기간</h2>
+                    <p>원칙적으로 개인정보 수집 및 이용 목적이 달성된 후에는 해당 정보를 지체 없이 파기합니다. 단, 관계 법령의 규정에 의하여 보존할 필요가 있는 경우 지정된 기간 동안 보관합니다.</p>
+                    
+                    <h2>3. 회원 탈퇴 후 유예기간 및 데이터 처리</h2>
+                    <p>회원 탈퇴 요청 시 계정은 즉시 'WITHDRAWN' 상태로 변경되며, 부정 이용 방지 및 개인정보 유출 시 통지 조치(ISMS-P)를 위하여 30일간 데이터를 암호화 보관 후 완전 파기 처리됩니다.</p>
+                </div>
+            </div>
+        </main>
+        <footer th:replace="~{fragments/footer :: footer}"></footer>
+    </div>
+</body>
+</html>
