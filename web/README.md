@@ -33,6 +33,10 @@ crypto:
   data-encryption-key: ${DATA_ENCRYPTION_KEY:}   # base64 AES-256 키 (32바이트). 빈 값 = ephemeral (개발용)
   email-hmac-key: ${EMAIL_HMAC_KEY:}             # HMAC 시크릿. 이메일 검색 인덱스 생성에 사용. 빈 값 = ephemeral
 
+spotify:
+  client-id: ${SPOTIFY_CLIENT_ID:}               # Spotify Web API Client ID
+  client-secret: ${SPOTIFY_CLIENT_SECRET:}       # Spotify Web API Client Secret (미설정 시 검색 기능 비활성)
+
 ipc:
   socket-path: /tmp/streamit-db.sock        # db 프로세스의 UDS 소켓 경로
 ```
@@ -67,6 +71,9 @@ HTML 화면 뷰는 `src/main/resources/templates/` 하위에 위치하며, `View
 | `/privacy` | `privacy.html` | 개인정보처리방침 |
 | `/license` | `license.html` | GNU GPL 3.0 라이선스 전문 |
 | `/open-license` | `open-license.html` | 오픈소스 & 아키텍처 소개 |
+| `/my` | `my.html` | 마이페이지 — 계정 정보, 스트리머 전환 |
+| `/songbook/manage` | `songbook/manage.html` | 스트리머 노래책 관리 |
+| `/songbook/{chzzkId}` | `songbook/viewer.html` | 시청자 노래책 공개 뷰어 |
 
 공통 헤더/푸터는 `templates/fragments/header.html`, `templates/fragments/footer.html`.
 
@@ -114,6 +121,75 @@ HTML 화면 뷰는 `src/main/resources/templates/` 하위에 위치하며, `View
 
 > **주의**: `userId`는 이메일 주소 그 자체이다. UUID 사용 안 함.
 > `accessToken` / `refreshToken`은 바디에 포함되지 않는다 — HttpOnly 쿠키로만 전달.
+
+---
+
+### 프로필 (`/api/v1/profile`)
+
+| 메서드 | 경로 | 인증 | 설명 |
+|--------|------|------|------|
+| POST | `/become-streamer` | Authenticated | 치지직 채널 URL 등록 + 역할을 `ROLE_STREAMER`로 승격 |
+
+**BecomeStreamerRequest**:
+```json
+{ "chzzkChannelUrl": "https://chzzk.naver.com/<32자 hex>" }
+```
+
+성공 시 기존 refresh token을 전부 파기하고 새 access/refresh token을 발급한다. 응답 쿠키가 갱신된다.
+
+---
+
+### 노래책 (`/api/v1/songbook`)
+
+#### 공개 (인증 불필요)
+
+| 메서드 | 경로 | 설명 |
+|--------|------|------|
+| GET | `/{chzzkId}/queue` | 큐 전체 목록 조회 |
+| GET | `/{chzzkId}/session` | 신청 받는 중 여부 확인 |
+| POST | `/{chzzkId}/request` | 곡 신청 (Rate-limit: IP당 5회 burst, 1/sec 리필) |
+| GET | `/search/spotify?q=검색어` | Spotify 곡 검색 (최대 10건) |
+
+**SongRequestDto** (`/{chzzkId}/request`):
+```json
+{
+  "title": "제목",
+  "artist": "아티스트",
+  "spotifyId": "optional",
+  "spotifyUrl": "optional",
+  "coverUrl": "optional",
+  "album": "optional",
+  "requesterName": "익명 신청자 이름"
+}
+```
+
+#### 스트리머 전용 (`ROLE_STREAMER` 필요)
+
+| 메서드 | 경로 | 설명 |
+|--------|------|------|
+| POST | `/session/start` | 신청 받기 시작 (치지직 채팅 연결) |
+| POST | `/session/stop` | 신청 받기 중지 |
+| GET | `/queue` | 내 큐 전체 조회 |
+| POST | `/queue/songs` | 곡 수동 추가 (Spotify 선택 또는 직접 입력) |
+| PATCH | `/queue/songs/{id}/status` | 상태 변경 (`PENDING`/`APPROVED`/`PLAYING`/`PLAYED`/`REJECTED`) |
+| PATCH | `/queue/songs/{id}/position` | 순서 변경 (`{ "position": N }`) |
+| PATCH | `/queue/songs/{id}/memo` | 메모 수정 (`{ "memo": "..." }`) |
+| DELETE | `/queue/songs/{id}` | 큐에서 삭제 |
+
+#### WebSocket
+
+```
+ws://host/ws/songbook?chzzkId={chzzkId}
+```
+
+연결 시 `chzzkId`로 구독 그룹에 합류. 서버가 아래 이벤트를 JSON 문자열로 푸시한다:
+
+| 이벤트 | 설명 |
+|--------|------|
+| `QUEUE_UPDATE` | 큐 전체 목록 갱신 |
+| `SONG_DELETED` | 특정 곡 삭제됨 (`{ "type": "SONG_DELETED", "id": "..." }`) |
+| `SESSION_STARTED` | 신청 받기 시작됨 |
+| `SESSION_STOPPED` | 신청 받기 중지됨 |
 
 ---
 
@@ -217,5 +293,32 @@ val count = row.getInt("failed_attempts")
 | 관리자 토큰 IP 바인딩 | JWT `ip` claim, 요청마다 검증 |
 | 감사 로그 | 비동기 VirtualThread, 실패해도 메인 플로우 무영향 |
 | 사용자 ID | 이메일 주소를 PK로 사용 (UUID 미사용) |
+| 노래 신청 Rate Limit | IP당 5회 burst, 초당 1회 리필 (`RateLimiter` — lock-free token bucket) |
+| CSP | `img-src 'self' data: https://i.scdn.co` (Spotify 앨범 커버 허용) |
 
 자세한 API는 `core/README.md` 참고.
+
+---
+
+## 노래책 — 역할 시스템
+
+| 역할 | 설명 |
+|------|------|
+| `ROLE_USER` | 기본 역할. 가입 즉시 부여. 큐 조회 및 곡 신청 가능. |
+| `ROLE_STREAMER` | `/my`에서 치지직 채널 URL 등록 후 승격. 세션 관리 및 큐 관리 가능. |
+| `ROLE_ADMIN` / `ROLE_SUPER_ADMIN` | 관리자. 기존 역할 체계 유지. |
+
+스트리머 전환 시 `chzzk_channel_id`(32자 hex, 공개 정보)가 평문으로 저장된다. 전체 Chzzk URL은 AES-256-GCM으로 암호화 저장.
+
+---
+
+## 노래책 — 치지직 채팅 연동 (ChzzkSessionManager)
+
+`ChzzkSessionManager`는 세션 시작 시 Virtual Thread에서 치지직 채팅 WebSocket에 연결하고 `!신청곡 [제목]` 패턴을 감지해 큐에 자동 추가한다.
+
+**현재 상태**: chzzk4j 라이브러리 JitPack 빌드 대기 중. `ChzzkSessionManager.connectToChzzk()`에 상세 TODO 주석으로 구현 계획이 작성되어 있으며 스텁으로 동작한다.
+
+의존성 활성화 방법:
+1. https://jitpack.io/#R2turnTrue/chzzk4j 에서 빌드 트리거
+2. `web/build.gradle.kts`의 chzzk4j 주석 해제
+3. `ChzzkSessionManager.connectToChzzk()`의 TODO 블록을 실제 API 호출로 교체

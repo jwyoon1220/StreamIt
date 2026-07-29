@@ -51,5 +51,8 @@ class CryptoConfig {
     // 10 login attempts per 10 seconds per IP; refills at 1 token/sec
     @Bean fun loginRateLimiter(): RateLimiter = RateLimiter(maxTokens = 10, refillRatePerSecond = 1)
 
+    // 5 burst song requests per IP, refills 1/sec (prevents rapid spam)
+    @Bean fun requestRateLimiter(): RateLimiter = RateLimiter(maxTokens = 5, refillRatePerSecond = 1)
+
     @Bean fun ipBlocklist(): IpBlocklist = IpBlocklist()
 }

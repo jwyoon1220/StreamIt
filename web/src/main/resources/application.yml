@@ -41,3 +41,7 @@ admin:
   root-email: ${ROOT_ADMIN_EMAIL:me@parin.asia}
   root-password: ${ROOT_ADMIN_PASSWORD_HASH:!cjsqnrk82}
 
+spotify:
+  client-id: ${SPOTIFY_CLIENT_ID:a5fc0a5a4c5d494aa9c41af0ee6da5f1}
+  client-secret: ${SPOTIFY_CLIENT_SECRET:e230522fad414145a83461855c076958}
+

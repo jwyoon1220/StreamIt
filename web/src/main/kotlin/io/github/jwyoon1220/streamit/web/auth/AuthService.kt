@@ -100,9 +100,22 @@ class AuthService(
 
         val (emailEnc, emailIv) = aesGcmCipher.encrypt(request.email)
         val (nameEnc, nameIv) = aesGcmCipher.encrypt(request.name)
-        val (chzzkEnc, chzzkIv) = aesGcmCipher.encrypt(request.chzzkChannelUrl)
         val passwordHash = PasswordHasher.hash(request.password)
         val userId = request.email
+
+        val chzzkEnc: String?
+        val chzzkIv: String?
+        val chzzkChannelId: String?
+        if (request.chzzkChannelUrl != null) {
+            val (enc, iv) = aesGcmCipher.encrypt(request.chzzkChannelUrl)
+            chzzkEnc = enc
+            chzzkIv = iv
+            chzzkChannelId = request.chzzkChannelUrl.removePrefix("https://chzzk.naver.com/")
+        } else {
+            chzzkEnc = null
+            chzzkIv = null
+            chzzkChannelId = null
+        }
 
         execute("CreateUser",
             "id" to userId,
@@ -116,6 +129,7 @@ class AuthService(
             "status" to "ACTIVE",
             "chzzkEnc" to chzzkEnc,
             "chzzkIv" to chzzkIv,
+            "chzzkChannelId" to chzzkChannelId,
             "createdAt" to Instant.now().toString()
         )
         auditService.log("USER_SIGNUP", userId = userId)

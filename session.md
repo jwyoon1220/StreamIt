@@ -255,6 +255,21 @@
 
 ---
 
+## 2026-07-29 — 법적 고지 페이지 구체화 (이용약관 · 개인정보처리방침)
+
+### Changed
+- `web/templates/terms.html`: 이용약관 전면 재작성. 한국 전자상거래법 · 정보통신망법 준거. 제1~12조 + 영문판(en-only). 14세 미만 이용 불가, 분쟁 관할 명시.
+- `web/templates/privacy.html`: 개인정보처리방침 전면 재작성. 한국 PIPA + GDPR (EU 적정성 결정 2021/1772 근거, 정보주체 권리 6종) + CCPA/CPRA (캘리포니아) 섹션 포함. 수집 항목·목적·보유기간·파기·안전성 확보조치 명시.
+
+### Notes
+- GDPR 법적 근거: 계약 이행(Art.6(1)(b)) + 정당한 이익(Art.6(1)(f)) + 법적 의무(Art.6(1)(c)). DPO 지정 의무 없음(소규모 처리).
+- EU→Korea 국외 이전: 유럽위원회 적정성 결정(Decision 2021/1772, 2021년 12월)으로 SCCs 불필요.
+- CCPA: 개인정보 판매/공유 없음 명시.
+- 탈퇴 후 30일 이메일 보관의 법적 근거: 개인정보보호법 제34조 침해 통지 의무.
+- 감사 로그 보관 기간: 1년.
+
+---
+
 ## 2026-07-29 — ops.json 기반 동적 DB 스키마 초기화 전환
 
 ### Changed
@@ -543,3 +558,43 @@
 - 언어 토글 방식: CSS-only 기본값(한국어) + JS로 `html.lang-en` 클래스 추가 방식. JS 비활성화 환경에서도 한국어가 표시됨.
 - security.html의 bilingual 섹션은 기본적으로 두 언어가 나란히 보이고, 언어 토글 시 한 쪽만 보임.
 - 기존 security.html의 기술 아키텍처 내용(JWT, AES, IP 바인딩 등)은 open-license.html의 아키텍처 카드로 이동.
+
+## 2026-07-29 — 법적 고지 페이지 연락처 완성
+
+### Changed
+- `web/src/main/resources/templates/privacy.html`: 이메일에 이어 X (@palin1838982, https://x.com/palin1838982) 연락처 추가 — 한국어 제11조, 영문 Section 9 Contact, GDPR 보충 조항, CCPA 보충 조항 4곳. 닫기 태그 오타(`<\strong>`) 수정.
+- `build/libs/streamit-web.jar`: 위 변경사항 반영하여 재빌드 후 서버 배포, streamit-web.service 재시작 확인 (active).
+
+### Notes
+- terms.html X 추가는 이전 세션에서 완료. privacy.html은 이번 세션에서 완료.
+- GDPR/CCPA 보충 섹션에는 별도 리스트 항목 대신 문장 내 인라인 링크로 X를 추가.
+
+---
+
+## 2026-07-30 — 노래책(Songbook) 서비스 구현
+
+### Changed
+- `db/src/main/resources/ops.json`: 스키마 확장 (chzzk_channel_id, songbook_sessions, songs 8개 컬럼), 신규 operations 추가 (FindUserByChzzkChannelId, UpdateUserRole, SetChzzkChannelId, GetMaxSongPosition, AddSongToQueue, ListSongQueue, ListActiveSongQueue, GetSongById, UpdateSongStatus/Position/Memo, DeleteSongFromQueue, GetSongbookSession, StartSongbookSession, StopSongbookSession, ClearAllActiveSessions), WithdrawUser op에 chzzk_channel_id=NULL 추가
+- `web/src/main/kotlin/.../auth/dto/SignupRequest.kt`: `chzzkChannelUrl` → nullable (선택 입력)
+- `web/src/main/kotlin/.../auth/AuthService.kt`: signup()에서 chzzkChannelUrl optional 처리, chzzk_channel_id 추출 및 저장
+- `web/src/main/kotlin/.../config/CryptoConfig.kt`: `requestRateLimiter` 빈 추가 (노래 신청 rate limit, maxTokens=5 refill=1/sec)
+- `web/src/main/kotlin/.../config/SecurityConfig.kt`: ROLE_STREAMER 역할 추가, /my, /songbook/**, /ws/** 및 관련 API 공개, 스트리머 전용 API 권한 설정, CSP에 img-src https://i.scdn.co 추가
+- `web/src/main/kotlin/.../profile/` (신규): ProfileService, ProfileController, BecomeStreamerRequest — 스트리머 전환 API (POST /api/v1/profile/become-streamer)
+- `web/src/main/kotlin/.../songbook/` (신규): SongbookWebSocketConfig, SongbookWebSocketHandler, SpotifyClient, ChzzkSessionManager, SongbookService, SongbookController + dto 패키지
+- `web/src/main/kotlin/.../common/ViewController.kt`: /my, /songbook/manage, /songbook/{chzzkId} 라우트 추가
+- `web/src/main/resources/application.yml`: spotify.client-id/client-secret 설정 추가
+- `web/src/main/resources/templates/my.html` (신규): 마이페이지 — 계정 정보, 스트리머 전환 폼, 노래책 바로가기
+- `web/src/main/resources/templates/songbook/viewer.html` (신규): 공개 시청자 페이지 — 큐 조회, Spotify 검색, 신청 폼, WebSocket 실시간 업데이트
+- `web/src/main/resources/templates/songbook/manage.html` (신규): 스트리머 관리 페이지 — 세션 ON/OFF, 큐 관리 (상태/위치/메모/삭제), Spotify 수동 추가
+- `web/src/main/resources/templates/fragments/header.html`: 마이페이지, 노래책(스트리머 전용) 네비 링크 추가
+- `web/src/main/resources/static/js/app.js`: streamer-only CSS 클래스 표시 로직 추가
+- `build.gradle.kts` (root): JitPack 저장소 추가
+- `gradle.properties`: chzzk4jVersion=0.1.6 추가
+- `web/build.gradle.kts`: chzzk4j 의존성 (JitPack 빌드 대기 중, 주석 처리 상태)
+
+### Notes
+- 치지직 채팅 연동(ChzzkSessionManager)은 현재 스텁으로 구현됨. chzzk4j(0.1.6) JitPack 빌드가 완료되면 `web/build.gradle.kts`에서 의존성 주석 해제 후 ChzzkSessionManager.connectToChzzk()에 실제 API 코드 작성 필요.
+- songs 테이블 기존 artist NOT NULL 제약은 유지, 알 수 없는 경우 빈 문자열("") 저장.
+- 스트리머 전환 후 역할 변경을 즉시 반영하기 위해 기존 토큰 전량 파기 후 새 토큰 발급.
+- chzzk_channel_id는 공개 정보(Chzzk URL의 일부)이므로 평문 저장. 전체 URL은 암호화 유지.
+- 환경 변수 SPOTIFY_CLIENT_ID, SPOTIFY_CLIENT_SECRET 미설정 시 Spotify 검색은 빈 목록 반환 (graceful degradation).

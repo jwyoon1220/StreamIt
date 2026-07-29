@@ -6,17 +6,249 @@
         <header th:replace="~{fragments/header :: header}"></header>
         <main class="main-content">
             <div class="document-container glass-card">
-                <h1 class="document-title">개인정보처리방침</h1>
-                <div class="document-content">
-                    <h2>1. 개인정보 수집 항목 및 목적</h2>
-                    <p>Stream It! 서비스는 최소한의 개인정보만을 수집하며, 수집된 정보는 서비스 제공, 본인 인증 및 고객 지원 목적으로만 활용됩니다.</p>
-                    
-                    <h2>2. 개인정보의 보유 및 파기 기간</h2>
-                    <p>원칙적으로 개인정보 수집 및 이용 목적이 달성된 후에는 해당 정보를 지체 없이 파기합니다. 단, 관계 법령의 규정에 의하여 보존할 필요가 있는 경우 지정된 기간 동안 보관합니다.</p>
-                    
-                    <h2>3. 회원 탈퇴 후 유예기간 및 데이터 처리</h2>
-                    <p>회원 탈퇴 요청 시 계정은 즉시 'WITHDRAWN' 상태로 변경되며, 부정 이용 방지 및 개인정보 유출 시 통지 조치(ISMS-P)를 위하여 30일간 데이터를 암호화 보관 후 완전 파기 처리됩니다.</p>
+
+                <!-- ══ KOREAN ══ -->
+                <div class="ko-only">
+                    <h1 class="document-title">개인정보처리방침</h1>
+                    <p style="color:var(--text-muted);font-size:0.85rem;margin-bottom:2rem;">시행일: 2026년 7월 29일</p>
+                    <div class="document-content">
+
+                        <p>Stream It!(이하 "서비스") 운영자(이하 "운영자")는 「개인정보 보호법」 제30조에 따라 정보주체의 개인정보를 보호하고 이와 관련한 고충을 신속하고 원활하게 처리할 수 있도록 다음과 같이 개인정보처리방침을 수립·공개합니다.</p>
+
+                        <h2>제1조 (개인정보의 처리 목적)</h2>
+                        <p>운영자는 다음의 목적을 위하여 개인정보를 처리합니다. 처리한 개인정보는 다음의 목적 이외의 용도로는 이용되지 않으며, 이용 목적이 변경되는 경우에는 「개인정보 보호법」 제18조에 따라 별도의 동의를 받는 등 필요한 조치를 이행합니다.</p>
+                        <ul>
+                            <li><strong>회원 가입 및 관리</strong>: 회원 가입 의사 확인, 이용자 식별·인증, 회원 자격 유지·관리, 서비스 부정 이용 방지</li>
+                            <li><strong>서비스 제공</strong>: 신청곡 관리, 커미션 매칭 등 서비스 제공</li>
+                            <li><strong>고충 처리</strong>: 민원인 확인, 민원 사항 확인 및 처리 결과 통보</li>
+                            <li><strong>보안 사고 대응 및 이용자 통지</strong>: 개인정보 침해 사고 탐지·대응, 침해 사고 발생 시 이용자 통지(「개인정보 보호법」 제34조)</li>
+                        </ul>
+
+                        <h2>제2조 (처리하는 개인정보의 항목)</h2>
+                        <p><strong>① 회원 가입 시 수집하는 필수 항목</strong></p>
+                        <ul>
+                            <li>이메일 주소</li>
+                            <li>닉네임</li>
+                            <li>치지직(CHZZK) 채널 URL</li>
+                            <li>비밀번호 (암호화하여 저장하며, 원문은 보관하지 않습니다)</li>
+                        </ul>
+                        <p><strong>② 서비스 이용 과정에서 자동으로 생성·수집되는 항목</strong></p>
+                        <ul>
+                            <li>접속 IP 주소</li>
+                            <li>접속 일시</li>
+                            <li>서비스 이용 기록(로그인, 회원 가입, 로그아웃 등 주요 이벤트)</li>
+                            <li>브라우저 정보</li>
+                        </ul>
+
+                        <h2>제3조 (개인정보의 처리 및 보유 기간)</h2>
+                        <p>운영자는 법령에 따른 개인정보 보유·이용 기간 또는 정보주체로부터 개인정보를 수집 시에 동의받은 개인정보 보유·이용 기간 내에서 개인정보를 처리·보유합니다.</p>
+                        <ul>
+                            <li><strong>회원 정보(이메일, 닉네임, 치지직 채널 URL)</strong>: 회원 탈퇴 시까지. 탈퇴 즉시 닉네임, 치지직 채널 URL, 비밀번호는 파기하며, 이메일은 아래 제4조에 따라 30일 후 파기합니다.</li>
+                            <li><strong>접속 기록(IP 주소, 접속 일시, 이용 기록)</strong>: 「통신비밀보호법」 제15조의2에 따라 3개월간 보관 후 파기. 다만 보안 사고 조사·처리를 위해 필요한 경우에는 해당 조사가 완료될 때까지 보관할 수 있습니다.</li>
+                        </ul>
+
+                        <h2>제4조 (개인정보의 파기 절차 및 방법)</h2>
+                        <p>운영자는 개인정보의 보유 기간이 경과하거나 처리 목적이 달성된 경우 즉시 해당 개인정보를 파기합니다.</p>
+                        <p><strong>① 회원 탈퇴 즉시</strong>: 닉네임, 비밀번호, 치지직 채널 URL을 즉시 파기합니다.</p>
+                        <p><strong>② 탈퇴 후 30일 보관 후 파기</strong>: 이메일 주소를 탈퇴일로부터 30일간 보관한 뒤 파기합니다.</p>
+                        <p>이메일을 30일 보관하는 목적은 동일 이메일로의 재가입 남용 방지 및 개인정보 침해 사고 발생 시 탈퇴 회원에 대한 법적 통지 의무(「개인정보 보호법」 제34조) 이행을 위함입니다.</p>
+                        <p><strong>③ 파기 방법</strong>: 전자적 파일 형태의 개인정보는 복구 및 재생이 불가능한 방법으로 영구 삭제합니다.</p>
+
+                        <h2>제5조 (개인정보의 제3자 제공)</h2>
+                        <p>운영자는 정보주체의 개인정보를 제1조(처리 목적)에서 명시한 범위 내에서만 처리하며, 정보주체의 동의, 법률의 특별한 규정 등 「개인정보 보호법」 제17조 및 제18조에 해당하는 경우에만 개인정보를 제3자에게 제공합니다.</p>
+                        <p>현재 운영자는 제3자에게 개인정보를 제공하고 있지 않습니다.</p>
+
+                        <h2>제6조 (개인정보 처리의 위탁)</h2>
+                        <p>운영자는 현재 개인정보 처리 업무를 외부에 위탁하고 있지 않습니다. 위탁이 발생하는 경우에는 이 방침을 통해 즉시 공개합니다.</p>
+
+                        <h2>제7조 (정보주체와 법정대리인의 권리·의무 및 행사 방법)</h2>
+                        <p>① 정보주체는 운영자에 대해 언제든지 다음 각 호의 개인정보 보호 관련 권리를 행사할 수 있습니다.</p>
+                        <ul>
+                            <li>개인정보 처리 현황 열람 요구</li>
+                            <li>오류 등이 있을 경우 정정 요구</li>
+                            <li>삭제 요구</li>
+                            <li>처리 정지 요구</li>
+                        </ul>
+                        <p>② 제1항에 따른 권리 행사는 contact@parin.asia를 통해 서면 또는 이메일로 하실 수 있으며, 운영자는 이에 대해 지체 없이(수신 후 10일 이내) 조치합니다.</p>
+                        <p>③ 만 14세 미만 아동의 법정대리인은 아동의 개인정보에 대한 열람, 정정·삭제, 처리 정지를 요구할 수 있습니다.</p>
+                        <p>④ 정보주체는 개인정보 보호 관련 분쟁에 대해 개인정보 분쟁조정위원회, 한국인터넷진흥원 개인정보 침해신고센터 등에 분쟁 해결이나 상담을 신청할 수 있습니다.</p>
+                        <ul>
+                            <li>개인정보 침해신고센터: 전화 118 / <a href="https://privacy.kisa.or.kr" target="_blank" rel="noopener noreferrer" style="color:var(--primary);">privacy.kisa.or.kr</a></li>
+                            <li>개인정보 분쟁조정위원회: 전화 1833-6972 / <a href="https://www.kopico.go.kr" target="_blank" rel="noopener noreferrer" style="color:var(--primary);">kopico.go.kr</a></li>
+                            <li>대검찰청 사이버범죄수사단: 전화 02-3480-3573 / <a href="https://www.spo.go.kr" target="_blank" rel="noopener noreferrer" style="color:var(--primary);">spo.go.kr</a></li>
+                            <li>경찰청 사이버안전국: 전화 182 / <a href="https://ecrm.cyber.go.kr" target="_blank" rel="noopener noreferrer" style="color:var(--primary);">ecrm.cyber.go.kr</a></li>
+                        </ul>
+
+                        <h2>제8조 (개인정보의 안전성 확보 조치)</h2>
+                        <p>운영자는 「개인정보 보호법」 제29조에 따라 다음과 같이 안전성 확보에 필요한 기술적·관리적 조치를 하고 있습니다.</p>
+                        <ul>
+                            <li><strong>개인정보의 암호화</strong>: 이메일 주소, 닉네임, 치지직 채널 URL은 암호화하여 저장·관리합니다. 비밀번호는 단방향 암호화하여 저장합니다.</li>
+                            <li><strong>전송 구간 암호화</strong>: 개인정보를 전송하는 경우 보안 전송 규격(HTTPS)을 적용합니다.</li>
+                            <li><strong>접근 통제</strong>: 개인정보에 대한 접근 권한을 필요 최소한으로 제한하며, 외부에서 직접 데이터베이스에 접근할 수 없도록 합니다.</li>
+                            <li><strong>접속 기록 보관 및 위조·변조 방지</strong>: 개인정보처리시스템에 접속한 기록을 보관·관리합니다.</li>
+                        </ul>
+
+                        <h2>제9조 (개인정보 자동 수집 장치의 설치·운영 및 거부)</h2>
+                        <p>① 운영자는 이용자에게 개별적인 맞춤 서비스를 제공하기 위해 이용 정보를 저장하고 수시로 불러오는 '쿠키(cookie)'를 사용합니다.</p>
+                        <p>② 쿠키는 웹사이트를 운영하는 데 이용되는 서버가 이용자의 컴퓨터 브라우저에게 보내는 소량의 정보이며 이용자의 컴퓨터에 저장됩니다.</p>
+                        <p>③ 운영자가 사용하는 쿠키의 항목 및 목적:</p>
+                        <ul>
+                            <li><strong>로그인 인증 쿠키</strong> (필수): 로그인 상태 유지 목적. 로그아웃 시 또는 일정 시간 경과 시 자동 만료됩니다.</li>
+                        </ul>
+                        <p>④ 이용자는 쿠키 설치에 대한 선택권을 가지고 있습니다. 웹 브라우저의 설정을 통해 쿠키를 허용하거나 거부할 수 있습니다. 다만, 로그인 인증 쿠키를 거부할 경우 서비스 이용에 불편함이 있을 수 있습니다.</p>
+                        <p>⑤ 운영자는 광고·분석 목적의 제3자 쿠키를 사용하지 않습니다.</p>
+
+                        <h2>제10조 (아동의 개인정보 보호)</h2>
+                        <p>서비스는 만 14세 미만의 아동을 대상으로 하지 않으며, 만 14세 미만 아동의 개인정보를 의도적으로 수집하지 않습니다. 만 14세 미만 아동의 개인정보가 수집된 사실을 인지하는 경우 해당 정보를 즉시 파기합니다. 이와 관련한 문의는 contact@parin.asia로 연락하시기 바랍니다.</p>
+
+                        <h2>제11조 (개인정보 보호책임자)</h2>
+                        <p>운영자는 개인정보 처리에 관한 업무를 총괄해서 책임지고, 정보주체의 개인정보 관련 불만 처리 및 피해 구제 등을 위하여 아래와 같이 개인정보 보호책임자를 지정하고 있습니다.</p>
+                        <ul>
+                            <li><strong>이메일</strong>: <a href="mailto:contact@parin.asia" style="color:var(--primary);">contact@parin.asia</a></li>
+                            <li><strong>X (Twitter)</strong>: <a href="https://x.com/palin1838982" target="_blank" rel="noopener noreferrer" style="color:var(--primary);">@palin1838982</a></li>
+                            <li><strong>처리 기간</strong>: 수신 후 10 영업일 이내</li>
+                        </ul>
+                        <p>정보주체께서는 서비스를 이용하시면서 발생한 모든 개인정보 보호 관련 문의, 불만 처리, 피해 구제 등에 관한 사항을 위 연락처로 문의하실 수 있습니다.</p>
+
+                        <p style="margin-top:2.5rem;padding-top:1.5rem;border-top:1px solid var(--border-color);font-size:0.85rem;color:var(--text-muted);">
+                            <strong>부칙</strong> — 이 방침은 2026년 7월 29일부터 시행합니다.
+                        </p>
+
+                    </div>
                 </div>
+
+                <!-- ══ ENGLISH ══ -->
+                <div class="en-only">
+                    <h1 class="document-title">Privacy Policy</h1>
+                    <p style="color:var(--text-muted);font-size:0.85rem;margin-bottom:0.5rem;">Effective: July 29, 2026</p>
+                    <p style="color:var(--text-muted);font-size:0.82rem;margin-bottom:2rem;"><em>The Korean version of this Privacy Policy is the primary legally binding version. This English translation is provided for convenience. In case of any discrepancy, the Korean version prevails.</em></p>
+                    <div class="document-content">
+
+                        <h2>1. Who We Are (Data Controller)</h2>
+                        <p>Stream It! is operated by an individual developer. Contact: <a href="mailto:contact@parin.asia" style="color:var(--primary);">contact@parin.asia</a>. The Service is available at https://streamit.parin.asia.</p>
+
+                        <h2>2. Personal Data We Collect</h2>
+                        <p><strong>Data you provide when registering:</strong></p>
+                        <ul>
+                            <li>Email address</li>
+                            <li>Nickname</li>
+                            <li>Chzzk channel URL</li>
+                            <li>Password (stored in irreversibly encrypted form; the plaintext is never retained)</li>
+                        </ul>
+                        <p><strong>Data collected automatically when you use the Service:</strong></p>
+                        <ul>
+                            <li>IP address</li>
+                            <li>Date and time of access</li>
+                            <li>Service activity log (login, sign-up, logout)</li>
+                            <li>Browser information</li>
+                        </ul>
+                        <p>We do not collect sensitive personal data (health, political opinions, biometric data, etc.).</p>
+
+                        <h2>3. Purposes &amp; Legal Basis for Processing</h2>
+                        <table style="width:100%;border-collapse:collapse;font-size:0.88rem;margin-bottom:1.2rem;">
+                            <thead>
+                                <tr style="border-bottom:1px solid var(--border-color);text-align:left;">
+                                    <th style="padding:0.5rem 0.75rem;color:var(--text-primary);">Purpose</th>
+                                    <th style="padding:0.5rem 0.75rem;color:var(--text-primary);">Legal Basis (GDPR Art. 6)</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr style="border-bottom:1px solid var(--border-color);">
+                                    <td style="padding:0.5rem 0.75rem;">Account creation and management</td>
+                                    <td style="padding:0.5rem 0.75rem;">Contract performance — Art. 6(1)(b)</td>
+                                </tr>
+                                <tr style="border-bottom:1px solid var(--border-color);">
+                                    <td style="padding:0.5rem 0.75rem;">Service delivery</td>
+                                    <td style="padding:0.5rem 0.75rem;">Contract performance — Art. 6(1)(b)</td>
+                                </tr>
+                                <tr style="border-bottom:1px solid var(--border-color);">
+                                    <td style="padding:0.5rem 0.75rem;">Security monitoring and fraud prevention</td>
+                                    <td style="padding:0.5rem 0.75rem;">Legitimate interests — Art. 6(1)(f)</td>
+                                </tr>
+                                <tr>
+                                    <td style="padding:0.5rem 0.75rem;">Data breach notification to users</td>
+                                    <td style="padding:0.5rem 0.75rem;">Legal obligation — Art. 6(1)(c)</td>
+                                </tr>
+                            </tbody>
+                        </table>
+
+                        <h2>4. Retention Periods</h2>
+                        <ul>
+                            <li><strong>Account data</strong>: retained for the duration of your membership. On withdrawal: nickname, Chzzk URL and password are deleted immediately; your email address is retained for 30 days and then permanently deleted (see below).</li>
+                            <li><strong>Reason for 30-day email retention after withdrawal</strong>: to prevent abuse of the same email address for re-registration, and to comply with the legal obligation to notify even withdrawn users in the event of a data breach (Korean Personal Information Protection Act, Art. 34).</li>
+                            <li><strong>Access logs</strong> (IP address, timestamps, activity): retained for 3 months under Korean telecommunications law, and up to 1 year for ongoing security incident investigation.</li>
+                        </ul>
+
+                        <h2>5. Disclosure to Third Parties</h2>
+                        <p>We do not sell, rent, or share your personal data with third parties. We may disclose data only: (a) with your explicit consent; or (b) when required by applicable law or a valid legal process (e.g., court order).</p>
+
+                        <h2>6. Cookies</h2>
+                        <p>We use only strictly necessary cookies for login session management. We do not use advertising or analytics cookies from third parties. You can disable cookies in your browser settings, but this will prevent you from remaining logged in.</p>
+
+                        <h2>7. Children's Privacy</h2>
+                        <p>We do not knowingly collect personal data from children under 14 (Korea) or 13 (US, COPPA). If we become aware that such data has been collected, we will delete it immediately. Please contact contact@parin.asia if you believe a child's data has been submitted.</p>
+
+                        <h2>8. Security</h2>
+                        <p>We protect personal data using industry-standard security measures, including encryption of stored personal data, secure transmission (HTTPS), and access controls. No method of transmission over the internet or electronic storage is 100% secure; however, we apply commercially reasonable protections.</p>
+
+                        <!-- ── GDPR ── -->
+                        <div style="margin-top:2rem;padding:1.5rem;background:rgba(99,102,241,0.07);border-left:3px solid var(--primary);border-radius:8px;">
+                            <h2 style="margin-top:0;">Supplemental Notice for EU / EEA Residents (GDPR)</h2>
+
+                            <p><strong>International transfers:</strong> The Service is operated from the Republic of Korea. The European Commission has recognised the Republic of Korea as providing an adequate level of protection for personal data under Commission Implementing Decision (EU) 2021/1772 of 17 December 2021. Accordingly, no additional transfer safeguards (such as Standard Contractual Clauses) are required for transfers of your data to us.</p>
+
+                            <p><strong>Your rights under the GDPR:</strong> You have the right to:</p>
+                            <ul>
+                                <li><strong>Access (Art. 15)</strong> — obtain confirmation of whether we process your data, and receive a copy</li>
+                                <li><strong>Rectification (Art. 16)</strong> — have inaccurate data corrected</li>
+                                <li><strong>Erasure (Art. 17)</strong> — have your data deleted ("right to be forgotten"), subject to legal retention obligations</li>
+                                <li><strong>Restriction of processing (Art. 18)</strong> — restrict processing in certain circumstances</li>
+                                <li><strong>Data portability (Art. 20)</strong> — receive your data in a structured, machine-readable format</li>
+                                <li><strong>Object (Art. 21)</strong> — object to processing carried out on the basis of legitimate interests</li>
+                                <li><strong>Lodge a complaint</strong> — with your national data protection supervisory authority. A full list is at <a href="https://edpb.europa.eu/about-edpb/about-edpb/members_en" target="_blank" rel="noopener noreferrer" style="color:var(--primary);">edpb.europa.eu</a></li>
+                            </ul>
+                            <p>To exercise any of these rights, email <a href="mailto:contact@parin.asia" style="color:var(--primary);">contact@parin.asia</a> or contact us on X: <a href="https://x.com/palin1838982" target="_blank" rel="noopener noreferrer" style="color:var(--primary);">@palin1838982</a>. We will respond within 30 days.</p>
+                        </div>
+
+                        <!-- ── CCPA ── -->
+                        <div style="margin-top:1.5rem;padding:1.5rem;background:rgba(16,185,129,0.07);border-left:3px solid var(--success);border-radius:8px;">
+                            <h2 style="margin-top:0;">Supplemental Notice for California Residents (CCPA / CPRA)</h2>
+
+                            <p><strong>Categories of personal information collected in the past 12 months:</strong></p>
+                            <ul>
+                                <li>Identifiers (email address, IP address)</li>
+                                <li>Internet or other electronic network activity (access logs)</li>
+                            </ul>
+
+                            <p><strong>We do not sell or share personal information</strong> for cross-context behavioral advertising.</p>
+
+                            <p><strong>Your California privacy rights:</strong></p>
+                            <ul>
+                                <li><strong>Right to Know</strong> — request disclosure of the categories and specific pieces of personal information we have collected about you, our sources, our purposes, and the categories of third parties with whom we share it</li>
+                                <li><strong>Right to Delete</strong> — request deletion of personal information we hold about you, subject to certain exceptions</li>
+                                <li><strong>Right to Correct</strong> — request correction of inaccurate personal information</li>
+                                <li><strong>Right to Opt-Out of Sale / Sharing</strong> — not applicable (we do not sell or share personal information)</li>
+                                <li><strong>Right to Non-Discrimination</strong> — we will not discriminate against you for exercising your privacy rights</li>
+                            </ul>
+
+                            <p>To submit a request, email <a href="mailto:contact@parin.asia" style="color:var(--primary);">contact@parin.asia</a> or contact us on X: <a href="https://x.com/palin1838982" target="_blank" rel="noopener noreferrer" style="color:var(--primary);">@palin1838982</a>. We will respond within 45 days (extendable by another 45 days where reasonably necessary).</p>
+                        </div>
+
+                        <h2>9. Contact</h2>
+                        <p>For any privacy-related questions, requests, or complaints:</p>
+                        <ul>
+                            <li><strong>Email:</strong> <a href="mailto:contact@parin.asia" style="color:var(--primary);">contact@parin.asia</a></li>
+                            <li><strong>X (Twitter):</strong> <a href="https://x.com/palin1838982" target="_blank" rel="noopener noreferrer" style="color:var(--primary);">@palin1838982</a></li>
+                            <li><strong>Response time:</strong> 10 business days (GDPR requests: 30 days; CCPA requests: 45 days)</li>
+                        </ul>
+
+                        <p style="margin-top:2.5rem;padding-top:1.5rem;border-top:1px solid var(--border-color);font-size:0.85rem;color:var(--text-muted);">
+                            Effective July 29, 2026. Previous versions are available upon request.
+                        </p>
+
+                    </div>
+                </div>
+
             </div>
         </main>
         <footer th:replace="~{fragments/footer :: footer}"></footer>

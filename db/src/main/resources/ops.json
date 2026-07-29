@@ -6,12 +6,24 @@
     "CREATE TABLE IF NOT EXISTS songs (id TEXT PRIMARY KEY, streamer_id TEXT NOT NULL, title TEXT NOT NULL, artist TEXT NOT NULL, requested_by TEXT NOT NULL, played INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL)",
     "CREATE INDEX IF NOT EXISTS idx_songs_streamer_played ON songs (streamer_id, played)",
     "CREATE TABLE IF NOT EXISTS commissions (id TEXT PRIMARY KEY, streamer_id TEXT NOT NULL, title TEXT NOT NULL, description TEXT NOT NULL, price INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'OPEN', created_at TEXT NOT NULL)",
-    "CREATE INDEX IF NOT EXISTS idx_commissions_streamer ON commissions (streamer_id)"
+    "CREATE INDEX IF NOT EXISTS idx_commissions_streamer ON commissions (streamer_id)",
+    "CREATE UNIQUE INDEX IF NOT EXISTS idx_users_chzzk_channel_id ON users (chzzk_channel_id) WHERE chzzk_channel_id IS NOT NULL",
+    "CREATE TABLE IF NOT EXISTS songbook_sessions (streamer_id TEXT PRIMARY KEY, active INTEGER NOT NULL DEFAULT 0, started_at TEXT, stopped_at TEXT)",
+    "CREATE INDEX IF NOT EXISTS idx_songs_streamer_status ON songs (streamer_id, status)"
   ],
   "migrations": [
     "ALTER TABLE users ADD COLUMN withdrawn_at TEXT",
     "ALTER TABLE users ADD COLUMN chzzk_enc TEXT",
-    "ALTER TABLE users ADD COLUMN chzzk_iv TEXT"
+    "ALTER TABLE users ADD COLUMN chzzk_iv TEXT",
+    "ALTER TABLE users ADD COLUMN chzzk_channel_id TEXT",
+    "ALTER TABLE songs ADD COLUMN album TEXT",
+    "ALTER TABLE songs ADD COLUMN spotify_id TEXT",
+    "ALTER TABLE songs ADD COLUMN spotify_url TEXT",
+    "ALTER TABLE songs ADD COLUMN cover_url TEXT",
+    "ALTER TABLE songs ADD COLUMN source TEXT NOT NULL DEFAULT 'WEB'",
+    "ALTER TABLE songs ADD COLUMN status TEXT NOT NULL DEFAULT 'PENDING'",
+    "ALTER TABLE songs ADD COLUMN position INTEGER NOT NULL DEFAULT 0",
+    "ALTER TABLE songs ADD COLUMN memo TEXT"
   ],
   "operations": {
 
@@ -26,18 +38,33 @@
       "mode": "QUERY"
     },
     "FindUserById": {
-      "sql": "SELECT id, email_enc, email_iv, name_enc, name_iv, password_hash, role, status, created_at, chzzk_enc, chzzk_iv FROM users WHERE id = ?",
+      "sql": "SELECT id, email_enc, email_iv, name_enc, name_iv, password_hash, role, status, created_at, chzzk_enc, chzzk_iv, chzzk_channel_id FROM users WHERE id = ?",
       "params": ["id"],
       "mode": "QUERY"
     },
+    "FindUserByChzzkChannelId": {
+      "sql": "SELECT id, chzzk_channel_id, name_enc, name_iv FROM users WHERE chzzk_channel_id = ?",
+      "params": ["chzzkChannelId"],
+      "mode": "QUERY"
+    },
     "CreateUser": {
-      "sql": "INSERT INTO users (id, email_hash, email_enc, email_iv, name_enc, name_iv, password_hash, role, status, chzzk_enc, chzzk_iv, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-      "params": ["id", "emailHash", "emailEnc", "emailIv", "nameEnc", "nameIv", "passwordHash", "role", "status", "chzzkEnc", "chzzkIv", "createdAt"],
+      "sql": "INSERT INTO users (id, email_hash, email_enc, email_iv, name_enc, name_iv, password_hash, role, status, chzzk_enc, chzzk_iv, chzzk_channel_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+      "params": ["id", "emailHash", "emailEnc", "emailIv", "nameEnc", "nameIv", "passwordHash", "role", "status", "chzzkEnc", "chzzkIv", "chzzkChannelId", "createdAt"],
       "mode": "EXECUTE"
     },
     "UpdateUserStatus": {
       "sql": "UPDATE users SET status = ? WHERE id = ?",
       "params": ["status", "id"],
+      "mode": "EXECUTE"
+    },
+    "UpdateUserRole": {
+      "sql": "UPDATE users SET role = ? WHERE id = ?",
+      "params": ["role", "id"],
+      "mode": "EXECUTE"
+    },
+    "SetChzzkChannelId": {
+      "sql": "UPDATE users SET chzzk_channel_id = ?, chzzk_enc = ?, chzzk_iv = ? WHERE id = ?",
+      "params": ["chzzkChannelId", "chzzkEnc", "chzzkIv", "id"],
       "mode": "EXECUTE"
     },
     "IncrementFailedAttempts": {
@@ -66,7 +93,7 @@
       "mode": "EXECUTE"
     },
     "WithdrawUser": {
-      "sql": "UPDATE users SET status = 'WITHDRAWN', name_enc = '', name_iv = '', password_hash = '[WITHDRAWN]', role = '', failed_attempts = 0, locked_until = NULL, chzzk_enc = '', chzzk_iv = '', withdrawn_at = ? WHERE id = ? AND status != 'WITHDRAWN'",
+      "sql": "UPDATE users SET status = 'WITHDRAWN', name_enc = '', name_iv = '', password_hash = '[WITHDRAWN]', role = '', failed_attempts = 0, locked_until = NULL, chzzk_enc = '', chzzk_iv = '', chzzk_channel_id = NULL, withdrawn_at = ? WHERE id = ? AND status != 'WITHDRAWN'",
       "params": ["withdrawnAt", "id"],
       "mode": "EXECUTE"
     },
@@ -131,6 +158,73 @@
     "RemoveSong": {
       "sql": "DELETE FROM songs WHERE id = ?",
       "params": ["songId"],
+      "mode": "EXECUTE"
+    },
+
+    "GetMaxSongPosition": {
+      "sql": "SELECT COALESCE(MAX(position), -1) AS max_pos FROM songs WHERE streamer_id = ?",
+      "params": ["streamerId"],
+      "mode": "QUERY"
+    },
+    "AddSongToQueue": {
+      "sql": "INSERT INTO songs (id, streamer_id, title, artist, album, spotify_id, spotify_url, cover_url, requested_by, source, status, position, played, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING', ?, 0, ?)",
+      "params": ["id", "streamerId", "title", "artist", "album", "spotifyId", "spotifyUrl", "coverUrl", "requestedBy", "source", "position", "createdAt"],
+      "mode": "EXECUTE"
+    },
+    "ListSongQueue": {
+      "sql": "SELECT id, streamer_id, title, artist, album, spotify_id, spotify_url, cover_url, requested_by, source, status, position, memo, played, created_at FROM songs WHERE streamer_id = ? ORDER BY position ASC, created_at ASC",
+      "params": ["streamerId"],
+      "mode": "QUERY"
+    },
+    "ListActiveSongQueue": {
+      "sql": "SELECT id, streamer_id, title, artist, album, spotify_id, spotify_url, cover_url, requested_by, source, status, position, memo, played, created_at FROM songs WHERE streamer_id = ? AND status IN ('PENDING', 'APPROVED', 'PLAYING') ORDER BY position ASC, created_at ASC",
+      "params": ["streamerId"],
+      "mode": "QUERY"
+    },
+    "GetSongById": {
+      "sql": "SELECT id, streamer_id, title, artist, album, spotify_id, spotify_url, cover_url, requested_by, source, status, position, memo, played, created_at FROM songs WHERE id = ?",
+      "params": ["id"],
+      "mode": "QUERY"
+    },
+    "UpdateSongStatus": {
+      "sql": "UPDATE songs SET status = ?, played = CASE WHEN ? = 'PLAYED' THEN 1 ELSE played END WHERE id = ?",
+      "params": ["status", "statusForPlayed", "id"],
+      "mode": "EXECUTE"
+    },
+    "UpdateSongPosition": {
+      "sql": "UPDATE songs SET position = ? WHERE id = ?",
+      "params": ["position", "id"],
+      "mode": "EXECUTE"
+    },
+    "UpdateSongMemo": {
+      "sql": "UPDATE songs SET memo = ? WHERE id = ?",
+      "params": ["memo", "id"],
+      "mode": "EXECUTE"
+    },
+    "DeleteSongFromQueue": {
+      "sql": "DELETE FROM songs WHERE id = ?",
+      "params": ["id"],
+      "mode": "EXECUTE"
+    },
+
+    "GetSongbookSession": {
+      "sql": "SELECT streamer_id, active, started_at, stopped_at FROM songbook_sessions WHERE streamer_id = ?",
+      "params": ["streamerId"],
+      "mode": "QUERY"
+    },
+    "StartSongbookSession": {
+      "sql": "INSERT OR REPLACE INTO songbook_sessions (streamer_id, active, started_at, stopped_at) VALUES (?, 1, ?, NULL)",
+      "params": ["streamerId", "startedAt"],
+      "mode": "EXECUTE"
+    },
+    "StopSongbookSession": {
+      "sql": "UPDATE songbook_sessions SET active = 0, stopped_at = ? WHERE streamer_id = ?",
+      "params": ["stoppedAt", "streamerId"],
+      "mode": "EXECUTE"
+    },
+    "ClearAllActiveSessions": {
+      "sql": "UPDATE songbook_sessions SET active = 0 WHERE active = 1",
+      "params": [],
       "mode": "EXECUTE"
     },
 

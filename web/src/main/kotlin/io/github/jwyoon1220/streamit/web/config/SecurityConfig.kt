@@ -22,14 +22,40 @@ class SecurityConfig(private val jwtAuthFilter: JwtAuthFilter) {
             .sessionManagement { it.sessionCreationPolicy(SessionCreationPolicy.STATELESS) }
             .headers { headers ->
                 headers.contentSecurityPolicy { csp ->
-                    csp.policyDirectives("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none';")
+                    csp.policyDirectives(
+                        "default-src 'self'; " +
+                        "script-src 'self'; " +
+                        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; " +
+                        "font-src 'self' https://fonts.gstatic.com; " +
+                        "img-src 'self' data: https://i.scdn.co; " +
+                        "connect-src 'self' wss:; " +
+                        "frame-ancestors 'none';"
+                    )
                 }
             }
             .authorizeHttpRequests { auth ->
                 auth
-                    .requestMatchers(HttpMethod.GET, "/", "/index.html", "/favicon.ico", "/css/**", "/js/**", "/assets/**", "/login", "/signup", "/admin-login", "/admin-dashboard", "/admin-invitations", "/terms", "/privacy", "/open-license", "/license", "/security").permitAll()
+                    // Static & public pages
+                    .requestMatchers(HttpMethod.GET,
+                        "/", "/index.html", "/favicon.ico", "/css/**", "/js/**", "/assets/**",
+                        "/login", "/signup", "/admin-login", "/admin-dashboard", "/admin-invitations",
+                        "/terms", "/privacy", "/open-license", "/license", "/security"
+                    ).permitAll()
+                    // My page (authenticated, handled by filter redirect)
+                    .requestMatchers(HttpMethod.GET, "/my").permitAll()
+                    // Public songbook pages
+                    .requestMatchers(HttpMethod.GET, "/songbook/**").permitAll()
+                    // Auth APIs
                     .requestMatchers(HttpMethod.POST, "/api/v1/auth/**").permitAll()
                     .requestMatchers(HttpMethod.POST, "/api/v1/admin/register").permitAll()
+                    // Public songbook APIs
+                    .requestMatchers(HttpMethod.GET, "/api/v1/songbook/*/queue").permitAll()
+                    .requestMatchers(HttpMethod.GET, "/api/v1/songbook/*/session").permitAll()
+                    .requestMatchers(HttpMethod.POST, "/api/v1/songbook/*/request").permitAll()
+                    .requestMatchers(HttpMethod.GET, "/api/v1/songbook/search/**").permitAll()
+                    // WebSocket handshake
+                    .requestMatchers("/ws/**").permitAll()
+                    // Admin APIs
                     .requestMatchers(HttpMethod.POST, "/api/v1/admin/invitations")
                         .hasAuthority("ROLE_SUPER_ADMIN")
                     .requestMatchers(HttpMethod.GET, "/api/v1/admin/users/pending")
@@ -38,6 +64,16 @@ class SecurityConfig(private val jwtAuthFilter: JwtAuthFilter) {
                         .hasAuthority("ROLE_SUPER_ADMIN")
                     .requestMatchers(HttpMethod.POST, "/api/v1/admin/breach-notification")
                         .hasAuthority("ROLE_SUPER_ADMIN")
+                    // Streamer-only songbook management APIs
+                    .requestMatchers(HttpMethod.POST, "/api/v1/songbook/session/**")
+                        .hasAuthority("ROLE_STREAMER")
+                    .requestMatchers(HttpMethod.POST, "/api/v1/songbook/queue/songs")
+                        .hasAuthority("ROLE_STREAMER")
+                    .requestMatchers(HttpMethod.PATCH, "/api/v1/songbook/queue/songs/**")
+                        .hasAuthority("ROLE_STREAMER")
+                    .requestMatchers(HttpMethod.DELETE, "/api/v1/songbook/queue/songs/**")
+                        .hasAuthority("ROLE_STREAMER")
+                    // Everything else requires authentication
                     .anyRequest().authenticated()
             }
             .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter::class.java)

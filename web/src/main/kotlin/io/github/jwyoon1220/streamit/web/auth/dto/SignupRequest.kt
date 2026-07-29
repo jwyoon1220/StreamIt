@@ -18,10 +18,9 @@ data class SignupRequest(
     @field:NotBlank
     val verificationCode: String,
 
-    @field:NotBlank
     @field:Pattern(
         regexp = "^https://chzzk\\.naver\\.com/[0-9a-f]{32}$",
         message = "Invalid Chzzk channel URL. Expected format: https://chzzk.naver.com/<32-hex>"
     )
-    val chzzkChannelUrl: String
+    val chzzkChannelUrl: String? = null
 )

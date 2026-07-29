@@ -42,6 +42,24 @@ class ViewController {
         return "admin-invitations"
     }
 
+    @GetMapping("/my")
+    fun myPage(model: Model): String {
+        model.addAttribute("activeNav", "my")
+        return "my"
+    }
+
+    @GetMapping("/songbook/manage")
+    fun songbookManage(model: Model): String {
+        model.addAttribute("activeNav", "songbook")
+        return "songbook/manage"
+    }
+
+    @GetMapping("/songbook/{chzzkId}")
+    fun songbookViewer(@org.springframework.web.bind.annotation.PathVariable chzzkId: String, model: Model): String {
+        model.addAttribute("chzzkId", chzzkId)
+        return "songbook/viewer"
+    }
+
     @GetMapping("/security")
     fun security(): String = "security"
 

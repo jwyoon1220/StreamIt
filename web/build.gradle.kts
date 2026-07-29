@@ -12,6 +12,7 @@ val bcryptVersion: String by project
 val jjwtVersion: String by project
 val coroutinesVersion: String by project
 val serializationVersion: String by project
+val chzzk4jVersion: String by project
 
 extra["kotlinx-serialization.version"] = serializationVersion
 
@@ -59,6 +60,12 @@ dependencies {
 
     // ── Password Hashing ──────────────────────────────────────────
     implementation("at.favre.lib:bcrypt:$bcryptVersion")
+
+    // ── Chzzk Chat Integration ────────────────────────────────────
+    // JitPack build may need a moment after release. If unresolved:
+    //   1. Visit https://jitpack.io/#R2turnTrue/chzzk4j to trigger a build
+    //   2. Or download the JAR from GitHub Releases and use: implementation(files("libs/chzzk4j.jar"))
+    // implementation("com.github.R2turnTrue:chzzk4j:$chzzk4jVersion")
 
     // ── Testing ───────────────────────────────────────────────────
     testImplementation("org.springframework.boot:spring-boot-starter-test")

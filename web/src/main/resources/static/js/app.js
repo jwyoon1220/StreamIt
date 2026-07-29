@@ -161,6 +161,8 @@ function updateAuthUI() {
         }
     });
     document.querySelectorAll('.unauth-only').forEach(el => el.style.display = state.user ? 'none' : '');
+    const isStreamer = state.user && state.user.role === 'ROLE_STREAMER';
+    document.querySelectorAll('.streamer-only').forEach(el => el.style.display = isStreamer ? '' : 'none');
 }
 
 // ── Password visibility toggle ────────────────────────────────────────────

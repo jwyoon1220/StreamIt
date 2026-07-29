@@ -62,7 +62,7 @@ object IpcProtocol {
         if (!readFully(channel, lenBuf)) return null  // clean EOF before any bytes
 
         val length = lenBuf.flip().int
-        if (length <= 0 || length > MAX_FRAME_SIZE)
+        if (length !in 1..MAX_FRAME_SIZE)
             throw IpcException("Invalid frame length: $length")
 
         val bodyBuf = ByteBuffer.allocate(length)

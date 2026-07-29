@@ -37,6 +37,8 @@
             <button id="lang-toggle" class="lang-toggle-btn" data-action="toggle-lang" title="Switch to English">EN</button>
             <button id="theme-toggle" class="theme-toggle-btn" data-action="toggle-theme"></button>
             
+            <a href="/my" class="nav-item auth-only" style="display:none;" th:classappend="${activeNav == 'my'} ? 'active' : ''">마이페이지</a>
+            <a href="/songbook/manage" class="nav-item streamer-only" style="display:none;" th:classappend="${activeNav == 'songbook'} ? 'active' : ''">노래책</a>
             <span class="user-badge auth-only" style="display:none; margin-right: 0.5rem; font-size: 0.85rem; color: var(--primary-light);"></span>
             <button class="nav-item auth-only" style="display:none; background:none; border:none; cursor:pointer; font-size:0.9rem;" data-action="logout">로그아웃</button>
             
