@@ -73,6 +73,13 @@ class TokenStore(cleanupIntervalSeconds: Long = 60) {
         }
     }
 
+    // Revoke all tokens belonging to a user — used on account withdrawal to kill every active session.
+    fun revokeAllForUser(userId: String) {
+        store.replaceAll { _, entry ->
+            if (entry.userId == userId) entry.copy(revoked = true) else entry
+        }
+    }
+
     private fun evictExpired() {
         val now = System.currentTimeMillis()
         store.entries.removeIf { it.value.expiresAt < now }

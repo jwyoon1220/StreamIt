@@ -4,5 +4,7 @@ data class TokenResponse(
     val accessToken: String,
     val refreshToken: String,
     val tokenType: String = "Bearer",
-    val expiresIn: Long
+    val expiresIn: Long,
+    val userId: String,
+    val role: String
 )

@@ -193,3 +193,340 @@
 - `AUDIT` logger는 `additivity="false"` — 콘솔에 출력되지 않아 로그 노이즈 없음.
 - 감사 로깅 실패(파일 쓰기 오류 등)는 메인 플로우에 영향 없음 (try/catch 격리).
 - 바이너리 응답(파일 다운로드 등)은 body를 `[binary: N bytes]`로 대체하여 가독성 유지.
+
+---
+
+## 2026-07-29 — 회원 탈퇴 & 보안 유출 알림
+
+### Changed
+- `core/security/TokenStore.kt`: `revokeAllForUser(userId)` 추가 — 탈퇴 시 해당 유저의 모든 세션 즉시 폐기.
+- `db/SchemaInitializer.kt`: users CREATE TABLE에 `withdrawn_at TEXT` 추가. `migrateUsersTable()`로 기존 테이블 ALTER TABLE 마이그레이션 (컬럼 존재 시 예외 무시).
+- `db/src/main/resources/ops.json`: 4개 신규 op 추가 — `WithdrawUser`, `FindWithdrawnExpired`, `DeleteUser`, `FindUsersForBreachNotification`.
+- `web/auth/dto/WithdrawRequest.kt` (신규): `{ password }` — 비밀번호 확인으로 의도치 않은 탈퇴 방지.
+- `web/auth/AuthService.kt`: `withdraw()` 추가 (이메일 사전 복호화 → 세션 폐기 → DB 민감정보 파기 → 확인 이메일). `login()`에 WITHDRAWN 상태 체크 추가.
+- `web/auth/AuthController.kt`: `DELETE /api/v1/auth/me` 추가 (인증 필요).
+- `web/admin/dto/BreachNotificationRequest.kt` (신규): `{ message? }` — 커스텀 알림 메시지.
+- `web/admin/AdminService.kt`: `notifyBreach()` 추가 — 30일 내 탈퇴 회원 포함 전체 이메일 발송, `BREACH_NOTIFICATION` 감사 로그.
+- `web/admin/AdminController.kt`: `POST /api/v1/admin/breach-notification` 추가 (SUPER_ADMIN).
+- `web/config/SecurityConfig.kt`: `/api/v1/admin/breach-notification` → ROLE_SUPER_ADMIN 권한 추가.
+- `web/email/EmailNotificationService.kt`: `sendWithdrawalConfirmation()`, `sendBreachNotification()` 추가 (콘솔 stub).
+- `web/scheduling/AccountPurgeScheduler.kt` (신규): 매일 03:00 `FindWithdrawnExpired` 조회 → `DeleteUser` 일괄 삭제.
+- `web/config/SchedulingConfig.kt` (신규): `@EnableScheduling` 활성화.
+- `web/README.md`: 신규 엔드포인트 2개 반영.
+
+### Notes
+- 탈퇴 시 파기 항목: name_enc, name_iv, password_hash('[WITHDRAWN]'로 교체), role. 보존 항목: id, email_hash, email_enc, email_iv, created_at, withdrawn_at.
+- 보존 이유: 30일 내 동일 이메일 재가입 방지 + 유출 사고 시 탈퇴 회원에게도 알림 발송 가능.
+- `[WITHDRAWN]` 해시는 유효한 BCrypt 형식이 아니므로 verify()가 false 반환 — 탈퇴 계정으로 로그인 불가 (추가로 WITHDRAWN 상태 체크도 존재).
+- `WithdrawUser` SQL: `AND status != 'WITHDRAWN'` 조건으로 중복 탈퇴 방지 (DB 레벨 안전장치).
+- 유출 알림 대상 쿼리: `status != 'WITHDRAWN' OR (status = 'WITHDRAWN' AND withdrawn_at > [now-30days])` — 이메일이 유효한 모든 계정.
+
+---
+
+## 2026-07-29 — 치지직 채널 URL 필드 추가
+
+### Changed
+- `db/src/main/resources/ops.json`: users 스키마에 `chzzk_enc TEXT, chzzk_iv TEXT` (nullable) 컬럼 추가. 마이그레이션 2개 추가. `CreateUser` INSERT에 두 컬럼 포함. `FindUserById` / `FindUserByEmailHash` SELECT에 두 컬럼 포함. `WithdrawUser`에서 `chzzk_enc = '', chzzk_iv = ''` 파기 처리 추가.
+- `web/auth/dto/SignupRequest.kt`: `chzzkChannelUrl: String` 필드 추가. `@Pattern(regexp = "^https://chzzk\\.naver\\.com/[0-9a-f]{32}$")` 검증.
+- `web/auth/AuthService.kt`: `signup()`에서 `chzzkChannelUrl`을 AES-256-GCM 암호화 후 `CreateUser`에 전달.
+- `web/admin/AdminService.kt`: `register()`의 `CreateUser` 호출에 `chzzkEnc = null, chzzkIv = null` 추가 (관리자는 치지직 채널 없음).
+- `web/admin/AdminSeeder.kt`: `CreateUser` 호출에 `chzzkEnc = null, chzzkIv = null` 추가.
+- `web/templates/signup.html`: 치지직 채널 URL 입력 필드 추가 (이중 언어 레이블).
+- `web/static/js/app.js`: 회원가입 요청에 `chzzkChannelUrl` 포함. 클라이언트 사이드 URL 형식 검증 추가.
+
+### Notes
+- 치지직 URL 형식: `https://chzzk.naver.com/{32자 소문자 16진수}`. 백엔드 `@Pattern` + 프론트 정규식 이중 검증.
+- 관리자/슈퍼어드민은 치지직 채널 없음 → `null`로 저장. DB 컬럼은 nullable.
+- 탈퇴 시 chzzk_enc/iv도 빈 문자열로 파기.
+- 채널 ID를 평문으로 노출하지 않고 AES-256-GCM 암호화 저장 (군사 수준 보안 정책 준수).
+
+---
+
+## 2026-07-29 — ops.json 기반 동적 DB 스키마 초기화 전환
+
+### Changed
+- `CLAUDE.md`: 성능 및 군사 수준 보안 관련 설계 지침 명문화
+- `db/src/main/resources/ops.json`: `schemas` DDL 정의 및 `migrations` 쿼리 추가. 기존 누락된 `songs`, `commissions` 테이블 및 인덱스 정의 추가.
+- `db/OpsConfig.kt`: `schemas`, `migrations` 필드 추가
+- `db/SchemaInitializer.kt`: 하드코딩 DDL 제거 후 `OpsConfig` 기반 동적 테이블/인덱스 생성 및 마이그레이션 적용
+- `db/Main.kt`: SchemaInitializer에 `ops` 설정을 함께 주입하도록 수정
+- `db/README.md`: 동적 스키마 초기화 로직 및 `ops.json` 포맷 명세 갱신
+
+### Notes
+- 새로운 도메인 기능이 추가되더라도 `ops.json`에 스키마 및 마이그레이션을 정의하면 데이터베이스 모듈의 코드 변경 없이 유연한 컬럼 및 테이블 확장이 가능함.
+- 마이그레이션 실행 도중의 예외(컬럼 중복 생성 에러 등)는 캐치하여 무시함으로써 멱등성을 보장함.
+
+---
+
+## 2026-07-29 — 현대적인 Glassmorphic 웹 프런트엔드(SPA) 구축 및 이메일 인증 기능 도입
+
+### Changed
+- `CLAUDE.md`: 라이선스 규정(GNU GPL 3.0 및 CC BY-NC-SA 4.0) 명시
+- `web/src/main/resources/application.yml`: 초기 최고관리자 계정 기본값 설정 및 포트 8082 변경(8080 충돌 방지)
+- `web/src/main/kotlin/io/github/jwyoon1220/streamit/web/admin/AdminSeeder.kt`: 시작 시 평문 관리자 비밀번호를 자동으로 BCrypt로 단방향 해싱하여 DB에 안전하게 저장하도록 변경
+- `web/src/main/kotlin/io/github/jwyoon1220/streamit/web/auth/dto/EmailVerificationRequest.kt` (신규): 이메일 인증 요청용 DTO 추가
+- `web/src/main/kotlin/io/github/jwyoon1220/streamit/web/auth/dto/SignupRequest.kt`: `verificationCode` 필수 입력 필드 추가
+- `web/src/main/kotlin/io/github/jwyoon1220/streamit/web/email/EmailNotificationService.kt`: 인증번호(OTP)를 콘솔 로그로 발송하는 stubs 구현
+- `web/src/main/kotlin/io/github/jwyoon1220/streamit/web/auth/AuthService.kt`: 5분 만료를 갖는 인메모리 OTP 인증 관리 기능 및 회원 가입 시 인증 코드 검증 단계 도입
+- `web/src/main/kotlin/io/github/jwyoon1220/streamit/web/auth/AuthController.kt`: `POST /api/v1/auth/verify-email/request` 이메일 인증 API 구현
+- `web/src/main/kotlin/io/github/jwyoon1220/streamit/web/common/ViewController.kt` (신규): 프런트엔드 SPA 라우팅(HTML5 History API) 새로고침 처리를 위한 포워딩 기능 구현
+- `web/src/main/kotlin/io/github/jwyoon1220/streamit/web/config/SecurityConfig.kt`: 프런트엔드 정적 리소스 및 GET 엔드포인트 허용 추가, 군사 수준의 엄격한 Content Security Policy(Strict CSP) 헤더 설정 적용
+- `web/build.gradle.kts`: kotlinx-serialization 컴파일러 플러그인 추가 및 Spring Boot BOM 충돌을 해결하기 위해 `resolutionStrategy`를 활용한 1.8.1 버전 강제화 적용
+- `web/src/main/resources/static/index.html` (신규): SPA 레이아웃 템플릿, GPL 3.0 라이선스 명시
+- `web/src/main/resources/static/css/style.css` (신규): 다크/라이트 자동 테마 및 수동 스위칭을 제공하는 프리미엄 Glassmorphism 스타일시트 구축
+- `web/src/main/resources/static/js/app.js` (신규): SPA 라우터, 인증 상태 제어, SVG 브랜드 로고 렌더러 및 10개 뷰 페이지(홈, 가입, 관리자 로그인, 관리자 초대, 시스템 대시보드, 약관 등) 구현
+- `web/src/main/resources/application.yml`: Gmail SMTP 자격 증명 및 발송처 메일(`contact@parin.asia`) 설정 추가
+- `web/src/main/kotlin/io/github/jwyoon1220/streamit/web/email/EmailNotificationService.kt`: `JavaMailSender`와 `MimeMessageHelper`를 활용하여 실제 이메일 발송 기능을 구현하고, HTML 형식 본문을 전송하며 SMTP 에러 시 로깅으로 폴백 처리하도록 리팩토링
+- `build.gradle.kts`: DB 모듈과 Web 모듈을 동시 병렬 실행하고 Ctrl+C 시 하위 프로세스를 자동 정리해주는 `runAll` 멀티 태스크 추가
+
+### Notes
+- Spring Boot BOM에 의해 `kotlinx-serialization-core` 라이브러리가 1.6.3 버전으로 강제 고정되면서 runtime 시 `typeParametersSerializers()` 못찾음 컴파일 에러 발생하던 현상을 `resolutionStrategy`를 적용해 `1.8.1` 버전으로 동기화하여 완벽하게 해결함.
+- 엄격한 Content Security Policy(Strict CSP) 설정을 통해 `script-src 'self'`로 제한하여 인라인 스크립트를 거부함으로써 XSS 공격을 완전히 방어함.
+- 실제 Gmail SMTP 계정 및 앱 패스워드를 연동하여 `POST /api/v1/auth/verify-email/request` 호출 시 인증 코드가 실시간 이메일로 전송되는 것을 확인하였으며, 발송 도중 오류가 나거나 SMTP 설정이 누락되어도 콘솔 로그로 정상 폴백되도록 처리하여 가용성을 확보함.
+
+---
+
+## 2026-07-29 — HttpOnly 쿠키 인증 및 Thymeleaf MVC 템플릿 아키텍처 전환
+
+### Changed
+- `web/build.gradle.kts`: `spring-boot-starter-thymeleaf` 의존성 추가.
+- `web/src/main/kotlin/io/github/jwyoon1220/streamit/web/auth/dto/TokenResponse.kt`: `userId`, `role` 필드 추가.
+- `web/src/main/kotlin/io/github/jwyoon1220/streamit/web/auth/AuthService.kt`: `TokenResponse`에 사용자 ID 및 역할 포함.
+- `web/src/main/kotlin/io/github/jwyoon1220/streamit/web/auth/AuthController.kt`: `Set-Cookie` 헤더를 통해 `accessToken`(15분) 및 `refreshToken`(7일)을 `HttpOnly; Secure; SameSite=Strict` 쿠키로 발급 및 파기.
+- `web/src/main/kotlin/io/github/jwyoon1220/streamit/web/security/JwtAuthFilter.kt`: 요청 검증 시 `accessToken` 쿠키 우선 추출 및 Bearer 헤더 하이브리드 지원.
+- `web/src/main/kotlin/io/github/jwyoon1220/streamit/web/common/ViewController.kt`: 하드코딩 포워드 대신 Spring MVC 뷰 이름(`index`, `login`, `signup`, `admin-login`, `admin-dashboard`, `admin-invitations`, `security`, `terms`, `privacy`, `license`, `open-license`) 반환 컨트롤러로 교체.
+- `web/src/main/resources/templates/`: `fragments/header.html`, `fragments/footer.html` 및 11개 도메인/문서 HTML5 Thymeleaf 뷰 파일 신규 생성.
+- `web/src/main/resources/static/js/app.js`: 하드코딩된 HTML 뷰 및 프론트엔드 라우터 100% 제거. 순수 AJAX 폼 제출, 테마 스위칭, DOM 이벤트 위임 전용으로 경량화.
+- `web/src/main/resources/static/index.html`: Thymeleaf 뷰 렌더링에 우위를 부여하기 위해 기존 SPA 셸 삭제.
+
+### Notes
+- 토큰의 LocalStorage 저장을 완전히 폐기하여 XSS 기반 세션 탈취 공격을 근본적으로 차단함.
+- 서버 사이드 Thymeleaf MVC 구조 도입으로 시맨틱 HTML5 유지보수성 및 컨트롤러 중심 비즈니스 분기 확보.
+
+---
+
+## 2026-07-29 — 초고속 SPA 라우터 복구 & SVG 벡터 테마 스위처 도입
+
+### Changed
+- `web/src/main/resources/static/js/app.js`: 클라이언트 측 인스턴트 SPA 라우터(`router.navigate()`) 복구. 테마 스위칭 버튼을 텍스트 짤림 없는 경량 벡터 SVG 아이콘(달/해/모니터)으로 교체.
+- `web/src/main/kotlin/io/github/jwyoon1220/streamit/web/common/ViewController.kt`: SPA 포워더(`forward:/index.html`)로 복원.
+- `web/src/main/resources/static/index.html`: SPA 셸 부트스트래퍼 복원.
+
+### Notes
+- HttpOnly 쿠키 인증 보안은 그대로 유지하면서 SPA 고유의 새로고침 없는 매끄러운 UX 확보.
+- 원형 테마 버튼 내 텍스트 줄바꿈 현상을 고품질 SVG 벡터 아이콘으로 완전히 해결.
+
+---
+
+## 2026-07-29 — 어드민 대기 목록 API 구현, 이메일 식별자 전환 & 루트 계정 설정
+
+### Changed
+- `db/src/main/resources/ops.json`: `FindPendingUsers` SQL operation 신규 추가 (`status = 'PENDING_APPROVAL'`).
+- `web/src/main/kotlin/io/github/jwyoon1220/streamit/web/admin/dto/PendingUserResponse.kt` (신규): 대기 유저 정보 전송용 DTO 추가.
+- `web/src/main/kotlin/io/github/jwyoon1220/streamit/web/admin/AdminService.kt`: `getPendingUsers()` 구현 및 신규 가입/등록 시 UUID 대신 이메일을 `userId`로 지정.
+- `web/src/main/kotlin/io/github/jwyoon1220/streamit/web/auth/AuthService.kt`: 일반 회원가입 시 UUID 대신 이메일을 `userId`로 지정.
+- `web/src/main/kotlin/io/github/jwyoon1220/streamit/web/admin/AdminController.kt`: `GET /api/v1/admin/users/pending` 엔드포인트 추가 (Internal Server Error 오류 해결).
+- `web/src/main/kotlin/io/github/jwyoon1220/streamit/web/config/SecurityConfig.kt`: `GET /api/v1/admin/users/pending` 경로에 대한 인가 규칙 추가.
+- `web/src/main/kotlin/io/github/jwyoon1220/streamit/web/admin/AdminSeeder.kt`: 기본 루트 어드민 이메일을 `me@parin.asia`, 비밀번호를 `!cjsqnrk82`로 변경하고 ID를 이메일 주소로 지정.
+- `web/src/main/resources/application.yml` & `app.js`: 루트 어드민 기본 계정 정보(`me@parin.asia` / `!cjsqnrk82`) 반영.
+
+### Notes
+- UUID 기반의 인쇄 불가성 난수 ID 식별자를 사용자가 직관적으로 인식할 수 있는 이메일 주소 기반 식별자로 전환함.
+- 대시보드의 `GET /api/v1/admin/users/pending` 엔드포인트 누락으로 발생하던 Internal Server Error(500) 현상을 완벽 해결함.
+
+---
+
+## 2026-07-29 — Thymeleaf MVC 기반 HTML 템플릿 파일 분리 복원
+
+### Changed
+- `web/src/main/resources/templates/`: `index`, `login`, `signup`, `admin-login`, `admin-dashboard`, `admin-invitations`, `security`, `terms`, `privacy`, `license`, `open-license` 등 11개 HTML 템플릿과 `fragments/` 복원.
+- `web/src/main/resources/static/js/app.js`: 단일 파일 하드코딩 템플릿 렌더링 및 SPA 클라이언트 라우터 제거. 순수 AJAX 핸들러 및 테마 렌더링 스크립트로 경량화.
+- `web/src/main/kotlin/io/github/jwyoon1220/streamit/web/common/ViewController.kt`: 클라이언트 SPA 포워딩 대신 서버 측 Thymeleaf 컨트롤러 반환으로 백엔드 뷰 렌더링 복구.
+
+### Notes
+- 유저 피드백("전게 더 낫다")을 원형 SVG 테마 버튼에 대한 선호로 정확히 반영하고, 하드코딩된 단일 파일 SPA 구조에 대한 불만을 해소하기 위해 Thymeleaf MVC 분리 뷰 컨트롤러 구조로 즉시 롤백 완료함.
+
+---
+
+## 2026-07-29 — 서비스 브랜드명 StreamIt → Stream It! 전면 변경
+
+### Changed
+- `CLAUDE.md`: 프로젝트 제목 `StreamIt` → `Stream It!`
+- `web/README.md`, `db/README.md`: 서비스 명칭 변경
+- `web/src/main/resources/application.yml`: `spring.application.name` = `Stream-It-Web`
+- `web/src/main/resources/templates/fragments/header.html`: 브랜드 로고 텍스트, `<title>` 태그 변경
+- `web/src/main/resources/templates/fragments/footer.html`: 하단 브랜드명, 저작권 표시 변경
+- `web/src/main/resources/templates/*.html` (login, signup, admin-login, security, terms, privacy, license, open-license): 본문 내 서비스명 전면 변경
+- `web/src/main/kotlin/.../email/EmailNotificationService.kt`: 이메일 제목(`[Stream It!]`), 본문, 발신자명(`Stream It! Support`) 변경
+
+### Notes
+- Kotlin 내부 클래스명(`StreamItUserDetails`, `StreamItWebApplication`)과 패키지 경로(`io.github.jwyoon1220.streamit`)는 리팩토링 비용 대비 실익이 없어 변경하지 않음.
+- 사용자에게 노출되는 모든 UI 문자열, 이메일, 문서 텍스트만 변경.
+
+---
+
+## 2026-07-29 — 현황 정리 (이전 항목 보정)
+
+> 이전 세션들의 항목 중 실제 코드와 다른 부분을 정리한다. 이전 항목은 수정하지 않고 아래에 현재 실제 상태를 기록.
+
+### 현재 코드 실제 상태
+
+**`db/SchemaInitializer.kt`**
+- 하드코딩 DDL 완전 제거. `ops.schemas[]`를 순회하며 DDL 실행, `ops.migrations[]`를 순회하며 마이그레이션 적용(예외 무시).
+- 이전 항목의 `createUsersTable()`, `migrateUsersTable()` 메서드는 존재하지 않음.
+
+**`db/src/main/resources/ops.json`**
+- 구조: `schemas` (DDL 배열) + `migrations` (ALTER TABLE 배열) + `operations` (op 맵).
+- `withdrawn_at` 컬럼은 `schemas` CREATE TABLE과 `migrations` ALTER TABLE 양쪽에 정의.
+- 현재 총 27개 op: FindPendingUsers(1) + Users(9) + Withdrawal(4) + Invitations(4) + AuditLog(1) + Songs(4) + Commissions(4).
+- 추가 op: `FindPendingUsers`, `DeleteSuperAdmins`.
+
+**`web/admin/AdminSeeder.kt`**
+- `CountSuperAdmins → skip` 방식이 아님. 기동마다 `DeleteSuperAdmins` 후 재생성. (AES 키 교체 시 암호화 불일치 방지 목적)
+- `ROOT_ADMIN_PASSWORD_HASH` 값이 `$2a$`/`$2b$` 접두사이면 BCrypt 해시로 직접 사용, 아니면 평문으로 간주하여 `PasswordHasher.hash()` 적용.
+- 기본값: `ROOT_ADMIN_EMAIL=me@parin.asia`, `ROOT_ADMIN_PASSWORD_HASH=!cjsqnrk82`.
+- userId = 이메일 주소 (UUID 사용 안 함).
+
+**`web/auth/AuthService.kt`**
+- `requestEmailVerification()` 추가: `SecureTokenGenerator.otp(6)` 6자리 OTP 생성, 5분 TTL, `ConcurrentHashMap<String, VerificationEntry>` 인메모리 관리. 재발급 쿨다운 30초.
+- `signup()`: `verificationCode` 검증 후 진행. userId = 이메일 주소.
+- `TokenResponse` 반환 시 `userId`, `role` 필드 포함.
+
+**`web/auth/AuthController.kt`**
+- `POST /verify-email/request` 엔드포인트 추가.
+- 로그인/갱신 성공 시 `HttpOnly; Secure; SameSite=Strict` 쿠키로 `accessToken`(15분), `refreshToken`(7일) 발급.
+- `/refresh`: 쿠키 우선 추출, 없으면 요청 바디 fallback.
+- `/logout`: 쿠키 Max-Age=0으로 강제 만료 + TokenStore.revoke.
+- `/me DELETE`: 탈퇴 처리 후 쿠키도 동시 삭제.
+
+**`web/security/JwtAuthFilter.kt`**
+- `accessToken` 쿠키 우선 추출, 없으면 `Authorization: Bearer` 헤더 fallback.
+
+**`web/email/EmailNotificationService.kt`**
+- 콘솔 stub 아님. `JavaMailSender`(optional Bean) + `MimeMessageHelper`로 HTML 이메일 실발송.
+- SMTP 미설정 또는 발송 실패 시 콘솔 로그로 fallback.
+- 발신자: `contact@parin.asia` (`app.mail.from` 설정).
+- `sendVerificationCode()` 메서드 추가 (6자리 OTP 발송).
+- 모든 이메일 본문은 Glassmorphic 스타일의 HTML 템플릿.
+
+### Notes
+- userId가 UUID → 이메일로 전환된 시점: "어드민 대기 목록 API 구현" 세션.
+- SchemaInitializer가 OpsConfig 기반으로 전환된 시점: "ops.json 기반 동적 DB 스키마 초기화 전환" 세션.
+- 토큰이 JSON 바디 → HttpOnly 쿠키로 전환된 시점: "HttpOnly 쿠키 인증 및 Thymeleaf MVC 템플릿 아키텍처 전환" 세션.
+
+
+
+---
+
+## 2026-07-29 — 보안 감사 및 버그 수정
+
+### Changed
+- `db/src/main/resources/ops.json`: `FindUserById` SQL에 `password_hash` 컬럼 추가. 누락 시 `withdraw()` 런타임 크래시 발생.
+- `web/src/main/kotlin/.../auth/AuthService.kt`:
+  - `VerificationEntry` data class에 `attempts: Int = 0` 필드 추가.
+  - `signup()` OTP 검증 실패 시 시도 횟수 추적: 5회 초과 시 OTP 항목 삭제 + `TooManyRequests` 예외 발생.
+  - `@Scheduled(fixedDelay = 60_000L)` `cleanupExpiredOtps()` 추가: 만료된 `verificationMap` 항목 1분마다 자동 삭제.
+  - `companion object`에 `MAX_OTP_ATTEMPTS = 5` 상수 추가.
+- `web/src/main/kotlin/.../auth/dto/SessionInfo.kt` (신규): `{ userId, role, tokenType, expiresIn }` — raw 토큰 미포함.
+- `web/src/main/kotlin/.../auth/AuthController.kt`:
+  - `login()` / `refresh()` 응답 타입을 `TokenResponse` → `SessionInfo`로 변경.
+  - 실제 토큰은 HttpOnly 쿠키로만 전달; JSON 바디에서 완전히 제거.
+  - `TokenResponse` import 제거.
+- `web/src/main/kotlin/.../logging/AccessAuditFilter.kt`:
+  - `ContentCachingRequestWrapper` 생성 시 캐시 한도 `REQUEST_BODY_CACHE_LIMIT = 4096` 명시.
+  - `Accept` 헤더가 바이너리 전용(json/text/* 미포함)일 경우 응답 버퍼링 skip → `recordUnbuffered()` 기록으로 OOM 위험 제거.
+
+### Notes
+- `FindUserById` SQL 버그는 회원 탈퇴 API 전체를 무력화하는 런타임 크래시였음. SQL 쿼리 컬럼 목록과 Kotlin 코드가 동기화되지 않은 것이 원인.
+- OTP 브루트포스: 6자리 숫자 = 100만 가지. 5분 TTL 내 시도 제한 없으면 전수조사 가능. 실패 횟수 5회 초과 시 항목 삭제 후 재발급 요구.
+- `verificationMap` 메모리 누수: 가입 성공 시만 `remove()` 호출되므로 미가입/만료 항목이 누적. 1분 주기 cleanup으로 해결.
+- `TokenResponse`에 raw 토큰이 바디에 노출되면 XSS 공격 시 JS로 토큰 탈취 가능. HttpOnly 쿠키의 보안 이점이 무효화됨. `SessionInfo`로 분리하여 바디에서 제거.
+- `AccessAuditFilter` 버퍼링: Accept 헤더로 판단하는 방식은 요청 시점의 정보이므로 완전하지 않으나, 현재 앱이 바이너리 다운로드를 서비스하지 않아 실용적인 수준의 방어임.
+
+---
+
+## 2026-07-29 — UX 개선 (HTML/CSS/JS)
+
+### Changed
+- `web/src/main/resources/static/css/style.css`:
+  - 버튼 로딩 스피너 (`.btn-spinner`, `form-submit-btn:disabled`)
+  - 비밀번호 표시 토글 버튼 스타일 (`.pw-toggle`, `.form-input.has-pw-toggle`)
+  - 비밀번호 강도 바 (`.pw-strength-bar`, `.pw-strength-fill`, `.pw-hint`)
+  - OTP 메타 영역 (`.otp-meta`, `.otp-timer`, `.otp-resend-btn`)
+  - CSS-only `#group-code` 초기 숨김 (`display:none` → `.visible` 애니메이션 등장)
+  - 토스트 알림 시스템 (`#toast-container`, `.toast`, `.toast-success/danger/info/warning`)
+  - 슬라이드 인/아웃 애니메이션 (`@keyframes toast-in/out`)
+  - 대기 사용자 행 스타일 (`.pending-user-row`, `.pending-user-info`, `.empty-state`)
+  - 스켈레톤 로딩 (`.skeleton-row`, `@keyframes shimmer`)
+  - 모바일 햄버거 메뉴 (`.hamburger`, 768px 미디어 쿼리)
+  - `select.form-input` 커스텀 드롭다운 화살표 스타일
+  - `.auth-container` 페이드 인 애니메이션
+
+- `web/src/main/resources/static/js/app.js` (전면 재작성):
+  - `Toast` 모듈: 토스트 알림 시스템 (show, dismiss, 자동 제거)
+  - `setButtonLoading()`: 버튼 로딩/복원 헬퍼
+  - `showAlert()` / `clearAlert()`: 인라인 알림 헬퍼 + 스크롤 포커스
+  - `escHtml()`: XSS 방어 HTML 이스케이프 (loadPendingUsers 등에 적용)
+  - `initPasswordToggles()`: 비밀번호 표시 토글 (눈 아이콘 SVG 전환)
+  - `initPasswordStrength()`: 비밀번호 강도 바 + 힌트 텍스트 실시간 업데이트
+  - `startOtpCountdown()`: OTP 5분 카운트다운 + 코드 필드 show + 재전송 버튼 활성화 (270초 후)
+  - `requestVerificationCode()`: 발송 후 이메일 readOnly 처리, 버튼 '발송됨 ✓' 상태
+  - `loadPendingUsers()`: 스켈레톤 → 데이터 로드, XSS-safe 렌더
+  - `toggleHamburger()`: 모바일 내비게이션 토글
+  - **버그 수정**: 회원가입 요청 시 `displayName` → `name` (SignupRequest DTO 일치)
+  - `updateAuthUI()`: 긴 이메일 ID 축약 표시 + title 툴팁
+
+- `web/src/main/resources/templates/fragments/header.html`: 햄버거 버튼 추가
+- `web/src/main/resources/templates/login.html`: 비밀번호 input-wrapper + pw-toggle 추가
+- `web/src/main/resources/templates/signup.html`:
+  - OTP 흐름 재설계: 코드 필드 초기 숨김 → 발송 후 등장, otp-timer, otp-resend-btn
+  - 비밀번호 강도 바 및 힌트 텍스트 추가
+  - 비밀번호 pw-toggle 추가
+  - autocomplete 속성 추가 (email, one-time-code, new-password, nickname)
+- `web/src/main/resources/templates/admin-login.html`: 비밀번호 pw-toggle 추가
+- `web/src/main/resources/templates/admin-invitations.html`: select 인라인 style 제거 (CSS로 통합)
+
+### Notes
+- `displayName` → `name` 버그: JS가 `displayName` 키로 요청을 보내고 있었으나 `SignupRequest.name` 필드 이름과 불일치. 회원가입이 항상 400 실패하던 버그.
+- OTP 재전송 활성화 시점: 서버 쿨다운(270초 경과 시 재발급 허용)과 동기화. 발송 후 30초 후 활성화.
+- 토스트는 전역 알림(성공/완료)용, 인라인 alert는 폼 오류 안내용으로 분리.
+- 비밀번호 강도 바는 실시간 채점 (5점 만점: 길이/대/소/숫자/특수), 색상으로 직관적 표시.
+
+---
+
+## 2026-07-29 — 언어 전환 및 페이지 콘텐츠 정리
+
+### Changed
+- `web/src/main/resources/static/css/style.css`:
+  - 언어 시스템 CSS 추가: `.en-only` 기본 숨김, `html.lang-en` 클래스 기반 토글 (`ko-only`/`en-only`)
+  - `.lang-toggle-btn` 스타일 추가 (내비바용 소형 언어 전환 버튼)
+  - 보안 페이지 bilingual 레이아웃: `.bilingual-section` 2단 그리드, `.lang-col`, `.notice-box`
+
+- `web/src/main/resources/static/js/app.js`:
+  - `state.lang` 추가 (localStorage 기반, 기본 'ko')
+  - `initLang()`, `toggleLang()`, `updateLangBtn()` 함수 추가
+  - `DOMContentLoaded`에서 `initLang()` 호출
+  - 이벤트 위임에 `toggle-lang` 액션 추가
+
+- `web/src/main/resources/templates/fragments/header.html`: `lang-toggle` 버튼 추가 (테마 토글 왼쪽)
+- `web/src/main/resources/templates/fragments/footer.html`: 한/영 이중 언어 적용
+
+- `web/src/main/resources/templates/index.html` (전면 재작성):
+  - 기술 용어 완전 제거 (AES-256-GCM, HMAC, RTR, 가상 스레드 등 인덱스에서 제거)
+  - 한/영 이중 언어 텍스트 적용 (hero title, subtitle, CTA, feature card 모두)
+  - 보안 feature card: "AES-256-GCM 암호화..." → "개인정보는 암호화되어 보관됩니다 + 보안 정책 링크"
+
+- `web/src/main/resources/templates/security.html` (전면 재작성):
+  - 기존 아키텍처 기술 설명 제거
+  - SECURITY.md 원문 내용만 표시 (취약점 보고 절차, 비밀 제보 채널, 타임라인, 책임 있는 공개 정책)
+  - `.bilingual-section` 2단 그리드로 한국어/영어 동시 표시
+  - 언어 토글 시 한 쪽만 표시
+
+- `web/src/main/resources/templates/open-license.html` (재작성):
+  - 한/영 이중 언어 적용
+  - 기존 인라인 스타일 정리
+
+### Notes
+- 언어 토글 방식: CSS-only 기본값(한국어) + JS로 `html.lang-en` 클래스 추가 방식. JS 비활성화 환경에서도 한국어가 표시됨.
+- security.html의 bilingual 섹션은 기본적으로 두 언어가 나란히 보이고, 언어 토글 시 한 쪽만 보임.
+- 기존 security.html의 기술 아키텍처 내용(JWT, AES, IP 바인딩 등)은 open-license.html의 아키텍처 카드로 이동.

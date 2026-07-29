@@ -1,8 +1,11 @@
-# StreamIt — Claude Instructions
+# Stream It! — Claude Instructions
 
 ## Project Overview
 
 **Streaming Support Service.** 스트리머의 방송 활동을 돕는 플랫폼.
+
+**핵심 설계 지침:**
+- **성능은 우선 고려사항, 보안은 최우선 고려사항**입니다. 군사 수준의 보안을 지향하도록 설계 및 구현합니다.
 
 계획된 기능:
 - 노래책 (방송 중 신청곡 관리)

@@ -22,7 +22,11 @@ data class OpSpec(
 }
 
 @Serializable
-data class OpsConfig(val operations: Map<String, OpSpec>) {
+data class OpsConfig(
+    val schemas: List<String> = emptyList(),
+    val migrations: List<String> = emptyList(),
+    val operations: Map<String, OpSpec>
+) {
     companion object {
         private val json = Json { ignoreUnknownKeys = true }
 

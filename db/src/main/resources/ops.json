@@ -1,19 +1,38 @@
 {
+  "schemas": [
+    "CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, email_hash TEXT UNIQUE NOT NULL, email_enc TEXT NOT NULL, email_iv TEXT NOT NULL, name_enc TEXT NOT NULL, name_iv TEXT NOT NULL, password_hash TEXT NOT NULL, role TEXT NOT NULL DEFAULT 'ROLE_USER', status TEXT NOT NULL DEFAULT 'ACTIVE', failed_attempts INTEGER NOT NULL DEFAULT 0, locked_until TEXT, withdrawn_at TEXT, chzzk_enc TEXT, chzzk_iv TEXT, created_at TEXT NOT NULL)",
+    "CREATE TABLE IF NOT EXISTS admin_invitations (id TEXT PRIMARY KEY, email_hash TEXT NOT NULL, email_enc TEXT NOT NULL, email_iv TEXT NOT NULL, role TEXT NOT NULL, token_hash TEXT UNIQUE NOT NULL, expires_at TEXT NOT NULL, used INTEGER NOT NULL DEFAULT 0, created_by TEXT NOT NULL, created_at TEXT NOT NULL)",
+    "CREATE TABLE IF NOT EXISTS audit_logs (id TEXT PRIMARY KEY, event_type TEXT NOT NULL, user_id TEXT, performing_admin_id TEXT, ip_address TEXT, user_agent TEXT, created_at TEXT NOT NULL, details TEXT)",
+    "CREATE TABLE IF NOT EXISTS songs (id TEXT PRIMARY KEY, streamer_id TEXT NOT NULL, title TEXT NOT NULL, artist TEXT NOT NULL, requested_by TEXT NOT NULL, played INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL)",
+    "CREATE INDEX IF NOT EXISTS idx_songs_streamer_played ON songs (streamer_id, played)",
+    "CREATE TABLE IF NOT EXISTS commissions (id TEXT PRIMARY KEY, streamer_id TEXT NOT NULL, title TEXT NOT NULL, description TEXT NOT NULL, price INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'OPEN', created_at TEXT NOT NULL)",
+    "CREATE INDEX IF NOT EXISTS idx_commissions_streamer ON commissions (streamer_id)"
+  ],
+  "migrations": [
+    "ALTER TABLE users ADD COLUMN withdrawn_at TEXT",
+    "ALTER TABLE users ADD COLUMN chzzk_enc TEXT",
+    "ALTER TABLE users ADD COLUMN chzzk_iv TEXT"
+  ],
   "operations": {
 
+    "FindPendingUsers": {
+      "sql": "SELECT id, email_enc, email_iv, name_enc, name_iv, role, created_at FROM users WHERE status = 'PENDING_APPROVAL' ORDER BY created_at ASC",
+      "params": [],
+      "mode": "QUERY"
+    },
     "FindUserByEmailHash": {
-      "sql": "SELECT id, email_enc, email_iv, name_enc, name_iv, password_hash, role, status, failed_attempts, locked_until FROM users WHERE email_hash = ?",
+      "sql": "SELECT id, email_enc, email_iv, name_enc, name_iv, password_hash, role, status, failed_attempts, locked_until, chzzk_enc, chzzk_iv FROM users WHERE email_hash = ?",
       "params": ["emailHash"],
       "mode": "QUERY"
     },
     "FindUserById": {
-      "sql": "SELECT id, email_enc, email_iv, name_enc, name_iv, role, status, created_at FROM users WHERE id = ?",
+      "sql": "SELECT id, email_enc, email_iv, name_enc, name_iv, password_hash, role, status, created_at, chzzk_enc, chzzk_iv FROM users WHERE id = ?",
       "params": ["id"],
       "mode": "QUERY"
     },
     "CreateUser": {
-      "sql": "INSERT INTO users (id, email_hash, email_enc, email_iv, name_enc, name_iv, password_hash, role, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-      "params": ["id", "emailHash", "emailEnc", "emailIv", "nameEnc", "nameIv", "passwordHash", "role", "status", "createdAt"],
+      "sql": "INSERT INTO users (id, email_hash, email_enc, email_iv, name_enc, name_iv, password_hash, role, status, chzzk_enc, chzzk_iv, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+      "params": ["id", "emailHash", "emailEnc", "emailIv", "nameEnc", "nameIv", "passwordHash", "role", "status", "chzzkEnc", "chzzkIv", "createdAt"],
       "mode": "EXECUTE"
     },
     "UpdateUserStatus": {
@@ -39,6 +58,31 @@
     "CountSuperAdmins": {
       "sql": "SELECT COUNT(*) as count FROM users WHERE role = 'ROLE_SUPER_ADMIN'",
       "params": [],
+      "mode": "QUERY"
+    },
+    "DeleteSuperAdmins": {
+      "sql": "DELETE FROM users WHERE role = 'ROLE_SUPER_ADMIN'",
+      "params": [],
+      "mode": "EXECUTE"
+    },
+    "WithdrawUser": {
+      "sql": "UPDATE users SET status = 'WITHDRAWN', name_enc = '', name_iv = '', password_hash = '[WITHDRAWN]', role = '', failed_attempts = 0, locked_until = NULL, chzzk_enc = '', chzzk_iv = '', withdrawn_at = ? WHERE id = ? AND status != 'WITHDRAWN'",
+      "params": ["withdrawnAt", "id"],
+      "mode": "EXECUTE"
+    },
+    "FindWithdrawnExpired": {
+      "sql": "SELECT id FROM users WHERE status = 'WITHDRAWN' AND withdrawn_at < ?",
+      "params": ["withdrawnBefore"],
+      "mode": "QUERY"
+    },
+    "DeleteUser": {
+      "sql": "DELETE FROM users WHERE id = ?",
+      "params": ["id"],
+      "mode": "EXECUTE"
+    },
+    "FindUsersForBreachNotification": {
+      "sql": "SELECT id, email_enc, email_iv FROM users WHERE status != 'WITHDRAWN' OR (status = 'WITHDRAWN' AND withdrawn_at > ?)",
+      "params": ["withdrawnAfter"],
       "mode": "QUERY"
     },
 

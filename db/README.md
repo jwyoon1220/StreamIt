@@ -1,6 +1,6 @@
 # db
 
-StreamIt DB 프록시 프로세스. Spring 없는 순수 Kotlin 콘솔 프로그램.
+Stream It! DB 프록시 프로세스. Spring 없는 순수 Kotlin 콘솔 프로그램.
 
 Unix Domain Socket으로 `web` 프로세스의 요청을 받아 SQLite에 쿼리를 실행한다.
 도메인 로직이 없다 — 어떤 SQL을 실행할지는 전적으로 `ops.json` 설정 파일이 결정한다.
@@ -36,26 +36,33 @@ SQLITE_DB_PATH=./streamit.db UDS_SOCKET_PATH=/tmp/streamit-db.sock \
 
 ## 스키마 자동 생성
 
-기동 시 `SchemaInitializer`가 DDL을 실행하여 테이블을 자동 생성한다 (`CREATE TABLE IF NOT EXISTS`).
+기동 시 `SchemaInitializer`가 `ops.json`의 `schemas` 필드에 정의된 DDL 리스트와 `migrations` 리스트를 동적으로 읽어 실행한다.
 
 | 테이블 | 용도 |
 |--------|------|
 | `users` | 이메일/이름 AES-256-GCM 암호화, HMAC 이메일 인덱스, BCrypt 비밀번호 |
 | `admin_invitations` | 관리자 초대 (SHA-256 토큰 해시, 만료 시각) |
 | `audit_logs` | 이벤트 감사 로그 (USER_SIGNUP, LOGIN_SUCCESS 등) |
-| `songs` | 신청곡 |
-| `commissions` | 커미션 |
+| `songs` | 신청곡 (스트리머별 신청곡 목록 및 재생 완료 관리) |
+| `commissions` | 커미션 (스트리머 ↔ 의뢰인 커미션 생성 및 상태 관리) |
 
 ---
 
 ## ops.json
 
-`db`가 허용하는 operation의 화이트리스트. 이 목록에 없는 op는 즉시 거부된다.
+`db`가 생성할 스키마, 기동 시 적용할 마이그레이션 DDL, 그리고 허용하는 operation의 화이트리스트. 이 목록에 없는 op는 즉시 거부된다.
 
 ### 형식
 
 ```json
 {
+  "schemas": [
+    "CREATE TABLE IF NOT EXISTS table_name (...)",
+    "CREATE INDEX IF NOT EXISTS index_name ON table_name (...)"
+  ],
+  "migrations": [
+    "ALTER TABLE table_name ADD COLUMN column_name TYPE"
+  ],
   "operations": {
     "OperationName": {
       "sql": "SELECT ... WHERE col = ?",
@@ -73,6 +80,9 @@ SQLITE_DB_PATH=./streamit.db UDS_SOCKET_PATH=/tmp/streamit-db.sock \
 
 | 필드 | 타입 | 설명 |
 |------|------|------|
+| `schemas` | string[] | 기동 시 순차 실행될 테이블 및 인덱스 생성 DDL 리스트 |
+| `migrations` | string[] | 기동 시 순차 실행될 마이그레이션 DDL 리스트 (멱등성을 위해 에러 무시) |
+| `operations` | object | 실행 가능한 데이터베이스 Operation 화이트리스트 |
 | `sql` | string | `?` 플레이스홀더를 사용하는 parameterized SQL |
 | `params` | string[] | 파라미터 이름 순서. `DbRequest.params` 맵에서 이 순서로 `?`에 바인딩됨 |
 | `mode` | `QUERY` \| `EXECUTE` | `QUERY` → `DbResponse.Rows`, `EXECUTE` → `DbResponse.Affected` |
@@ -87,7 +97,7 @@ SQLITE_DB_PATH=./streamit.db UDS_SOCKET_PATH=/tmp/streamit-db.sock \
 |-----------|------|------|
 | `FindUserByEmailHash` | QUERY | HMAC 이메일 해시로 유저 조회 |
 | `FindUserById` | QUERY | id로 유저 전체 컬럼 조회 |
-| `CreateUser` | EXECUTE | 유저 생성 (암호화 이메일/이름, BCrypt 비밀번호) |
+| `CreateUser` | EXECUTE | 유저 생성 (암호화 이메일/이름/치지직 URL, BCrypt 비밀번호). 관리자는 chzzk 필드 null 가능 |
 | `UpdateUserStatus` | EXECUTE | 유저 상태(ACTIVE/LOCKED/PENDING_APPROVAL) 변경 |
 | `IncrementFailedAttempts` | EXECUTE | 로그인 실패 횟수 +1 |
 | `ResetUser` | EXECUTE | 실패 횟수 0 + locked_until NULL + status=ACTIVE 초기화 |

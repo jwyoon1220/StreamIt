@@ -1,9 +1,25 @@
 server:
-  port: 8080
+  port: 8082
 
 spring:
   application:
-    name: StreamIt-Web
+    name: Stream-It-Web
+  mail:
+    host: ${SMTP_HOST:smtp.gmail.com}
+    port: ${SMTP_PORT:587}
+    username: ${SMTP_USERNAME:parinparin.dev@gmail.com}
+    password: ${SMTP_PASSWORD:wvgl cxtr okde horm}
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls:
+            enable: true
+            required: true
+
+app:
+  mail:
+    from: ${MAIL_FROM:contact@parin.asia}
 
 jwt:
   private-key: ${JWT_PRIVATE_KEY_PEM:}
@@ -12,11 +28,16 @@ jwt:
   refresh-expiration-ms: 604800000   # 7 days
 
 crypto:
-  data-encryption-key: ${DATA_ENCRYPTION_KEY:}
-  email-hmac-key: ${EMAIL_HMAC_KEY:}
+  data-encryption-key: ${DATA_ENCRYPTION_KEY:AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=}
+  email-hmac-key: ${EMAIL_HMAC_KEY:development-email-hmac-key-must-be-long-enough-32-chars-minimum}
 
 ipc:
   socket-path: /tmp/streamit-db.sock
 
 audit:
   log-path: ${AUDIT_LOG_PATH:logs}
+
+admin:
+  root-email: ${ROOT_ADMIN_EMAIL:me@parin.asia}
+  root-password: ${ROOT_ADMIN_PASSWORD_HASH:!cjsqnrk82}
+

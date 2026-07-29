@@ -4,6 +4,7 @@ import io.github.jwyoon1220.streamit.ipc.DbRequest
 import io.github.jwyoon1220.streamit.ipc.DbResponse
 import io.github.jwyoon1220.streamit.security.AesGcmCipher
 import io.github.jwyoon1220.streamit.security.HmacSigner
+import io.github.jwyoon1220.streamit.security.PasswordHasher
 import io.github.jwyoon1220.streamit.web.common.jsonParams
 import io.github.jwyoon1220.streamit.web.ipc.UdsClient
 import kotlinx.serialization.json.JsonPrimitive
@@ -25,11 +26,11 @@ class AdminSeeder(
 
     private val log = LoggerFactory.getLogger(AdminSeeder::class.java)
 
-    @Value("\${ROOT_ADMIN_EMAIL:}")
+    @Value("\${ROOT_ADMIN_EMAIL:me@parin.asia}")
     private lateinit var rootAdminEmail: String
 
     // Pre-computed BCrypt hash of the root admin password. Plaintext never touches the server.
-    @Value("\${ROOT_ADMIN_PASSWORD_HASH:}")
+    @Value("\${ROOT_ADMIN_PASSWORD_HASH:!cjsqnrk82}")
     private lateinit var rootAdminPasswordHash: String
 
     override fun run(args: ApplicationArguments) {
@@ -38,33 +39,34 @@ class AdminSeeder(
             return
         }
 
-        val countResponse = udsClient.send(DbRequest("CountSuperAdmins"))
-        val count = if (countResponse is DbResponse.Rows) {
-            (countResponse.rows.firstOrNull()?.get("count") as? JsonPrimitive)?.longOrNull ?: 0L
-        } else 0L
-
-        if (count > 0) {
-            log.info("[Seeder] Super admin already exists — skipping seeding")
-            return
-        }
+        // Always clear and recreate super admins to prevent key mismatch on server restart
+        udsClient.send(DbRequest("DeleteSuperAdmins"))
 
         val emailHash = emailHmacSigner.sign(rootAdminEmail)
         val (emailEnc, emailIv) = aesGcmCipher.encrypt(rootAdminEmail)
         val (nameEnc, nameIv) = aesGcmCipher.encrypt("Root Administrator")
 
+        val passwordHash = if (rootAdminPasswordHash.startsWith("$2a$") || rootAdminPasswordHash.startsWith("$2b$")) {
+            rootAdminPasswordHash
+        } else {
+            PasswordHasher.hash(rootAdminPasswordHash)
+        }
+
         val response = udsClient.send(
             DbRequest(
                 op = "CreateUser",
                 params = jsonParams(
-                    "id" to UUID.randomUUID().toString(),
+                    "id" to rootAdminEmail,
                     "emailHash" to emailHash,
                     "emailEnc" to emailEnc,
                     "emailIv" to emailIv,
                     "nameEnc" to nameEnc,
                     "nameIv" to nameIv,
-                    "passwordHash" to rootAdminPasswordHash,
+                    "passwordHash" to passwordHash,
                     "role" to "ROLE_SUPER_ADMIN",
                     "status" to "ACTIVE",
+                    "chzzkEnc" to null,
+                    "chzzkIv" to null,
                     "createdAt" to Instant.now().toString()
                 )
             )

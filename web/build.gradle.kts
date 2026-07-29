@@ -1,6 +1,7 @@
 plugins {
     kotlin("jvm")
     kotlin("plugin.spring")
+    kotlin("plugin.serialization")
     id("org.springframework.boot")
     id("io.spring.dependency-management")
 }
@@ -12,6 +13,16 @@ val jjwtVersion: String by project
 val coroutinesVersion: String by project
 val serializationVersion: String by project
 
+extra["kotlinx-serialization.version"] = serializationVersion
+
+configurations.all {
+    resolutionStrategy.eachDependency {
+        if (requested.group == "org.jetbrains.kotlinx" && requested.name.startsWith("kotlinx-serialization")) {
+            useVersion(serializationVersion)
+        }
+    }
+}
+
 dependencies {
     implementation(project(":core"))
 
@@ -21,6 +32,7 @@ dependencies {
 
     // ── Spring Boot ───────────────────────────────────────────────
     implementation("org.springframework.boot:spring-boot-starter-web")
+    implementation("org.springframework.boot:spring-boot-starter-thymeleaf")
     implementation("org.springframework.boot:spring-boot-starter-websocket")
     implementation("org.springframework.boot:spring-boot-starter-security")
 
@@ -36,6 +48,9 @@ dependencies {
 
     // ── Validation ────────────────────────────────────────────────
     implementation("org.springframework.boot:spring-boot-starter-validation")
+
+    // ── Mail ──────────────────────────────────────────────────────
+    implementation("org.springframework.boot:spring-boot-starter-mail")
 
     // ── JWT ───────────────────────────────────────────────────────
     implementation("io.jsonwebtoken:jjwt-api:$jjwtVersion")

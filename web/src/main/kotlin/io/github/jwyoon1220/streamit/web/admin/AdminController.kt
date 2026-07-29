@@ -1,6 +1,7 @@
 package io.github.jwyoon1220.streamit.web.admin
 
 import io.github.jwyoon1220.streamit.web.admin.dto.AdminRegisterRequest
+import io.github.jwyoon1220.streamit.web.admin.dto.BreachNotificationRequest
 import io.github.jwyoon1220.streamit.web.admin.dto.InviteRequest
 import io.github.jwyoon1220.streamit.web.common.ApiResponse
 import io.github.jwyoon1220.streamit.web.security.StreamItUserDetails
@@ -38,6 +39,13 @@ class AdminController(private val adminService: AdminService) {
             .body(ApiResponse.ok(mapOf("message" to "Registration complete, pending approval")))
     }
 
+    @org.springframework.web.bind.annotation.GetMapping("/users/pending")
+    fun getPendingUsers(
+        @AuthenticationPrincipal principal: StreamItUserDetails
+    ): ResponseEntity<ApiResponse<List<io.github.jwyoon1220.streamit.web.admin.dto.PendingUserResponse>>> {
+        return ResponseEntity.ok(ApiResponse.ok(adminService.getPendingUsers()))
+    }
+
     @PatchMapping("/users/{userId}/approve")
     fun approve(
         @PathVariable userId: String,
@@ -45,5 +53,14 @@ class AdminController(private val adminService: AdminService) {
     ): ResponseEntity<ApiResponse<Map<String, String>>> {
         adminService.approve(userId, principal.userId)
         return ResponseEntity.ok(ApiResponse.ok(mapOf("message" to "User approved")))
+    }
+
+    @PostMapping("/breach-notification")
+    fun breachNotification(
+        @RequestBody request: BreachNotificationRequest,
+        @AuthenticationPrincipal principal: StreamItUserDetails
+    ): ResponseEntity<ApiResponse<Map<String, Any>>> {
+        val notified = adminService.notifyBreach(principal.userId, request)
+        return ResponseEntity.ok(ApiResponse.ok(mapOf("notified" to notified)))
     }
 }

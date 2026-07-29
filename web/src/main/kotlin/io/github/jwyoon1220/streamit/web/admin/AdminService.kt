@@ -7,13 +7,16 @@ import io.github.jwyoon1220.streamit.security.HmacSigner
 import io.github.jwyoon1220.streamit.security.PasswordHasher
 import io.github.jwyoon1220.streamit.security.SecureTokenGenerator
 import io.github.jwyoon1220.streamit.web.admin.dto.AdminRegisterRequest
+import io.github.jwyoon1220.streamit.web.admin.dto.BreachNotificationRequest
 import io.github.jwyoon1220.streamit.web.admin.dto.InviteRequest
 import io.github.jwyoon1220.streamit.web.audit.AuditService
 import io.github.jwyoon1220.streamit.web.common.AppException
 import io.github.jwyoon1220.streamit.web.common.getInt
 import io.github.jwyoon1220.streamit.web.common.getString
+import io.github.jwyoon1220.streamit.web.common.getStringOrNull
 import io.github.jwyoon1220.streamit.web.common.jsonParams
 import io.github.jwyoon1220.streamit.web.common.sha256Hex
+import org.slf4j.LoggerFactory
 import io.github.jwyoon1220.streamit.web.email.EmailNotificationService
 import io.github.jwyoon1220.streamit.web.ipc.UdsClient
 import kotlinx.serialization.json.JsonElement
@@ -29,6 +32,7 @@ class AdminService(
     private val emailService: EmailNotificationService,
     private val auditService: AuditService
 ) {
+    private val log = LoggerFactory.getLogger(AdminService::class.java)
     fun invite(request: InviteRequest, callerAdminId: String) {
         val emailHash = emailHmacSigner.sign(request.email)
 
@@ -86,9 +90,10 @@ class AdminService(
         val emailIv = invRow.getString("email_iv")
         val emailHash = invRow.getString("email_hash")
 
+        val email = aesGcmCipher.decrypt(AesGcmCipher.EncryptedData(emailEnc, emailIv))
         val (nameEnc, nameIv) = aesGcmCipher.encrypt(request.name)
         val passwordHash = PasswordHasher.hash(request.password)
-        val userId = UUID.randomUUID().toString()
+        val userId = email
 
         execute("CreateUser",
             "id" to userId,
@@ -100,11 +105,29 @@ class AdminService(
             "passwordHash" to passwordHash,
             "role" to role,
             "status" to "PENDING_APPROVAL",
+            "chzzkEnc" to null,
+            "chzzkIv" to null,
             "createdAt" to Instant.now().toString()
         )
 
         execute("MarkInvitationUsed", "id" to invRow.getString("id"))
         auditService.log("ADMIN_REGISTER", userId = userId)
+    }
+
+    fun getPendingUsers(): List<io.github.jwyoon1220.streamit.web.admin.dto.PendingUserResponse> {
+        val rows = queryRows("FindPendingUsers")
+        return rows.map { row ->
+            val id = row.getString("id")
+            val emailEnc = row.getString("email_enc")
+            val emailIv = row.getString("email_iv")
+            val nameEnc = row.getString("name_enc")
+            val nameIv = row.getString("name_iv")
+            val role = row.getString("role")
+
+            val email = aesGcmCipher.decrypt(AesGcmCipher.EncryptedData(emailEnc, emailIv))
+            val name = aesGcmCipher.decrypt(AesGcmCipher.EncryptedData(nameEnc, nameIv))
+            io.github.jwyoon1220.streamit.web.admin.dto.PendingUserResponse(id, email, name, role)
+        }
     }
 
     fun approve(targetUserId: String, callerAdminId: String) {
@@ -151,7 +174,36 @@ class AdminService(
         )
     }
 
+    fun notifyBreach(callerAdminId: String, request: BreachNotificationRequest): Int {
+        // Contact all active users + withdrawn users still within 30-day email retention window
+        val retentionCutoff = java.time.Instant.now().minusSeconds(WITHDRAWAL_RETENTION_SECONDS).toString()
+        val rows = queryRows("FindUsersForBreachNotification", "withdrawnAfter" to retentionCutoff)
+
+        var notified = 0
+        for (row in rows) {
+            try {
+                val emailEnc = row.getString("email_enc")
+                val emailIv = row.getString("email_iv")
+                if (emailEnc.isEmpty()) continue  // safety: already purged
+                val email = aesGcmCipher.decrypt(AesGcmCipher.EncryptedData(emailEnc, emailIv))
+                emailService.sendBreachNotification(email, request.message)
+                notified++
+            } catch (e: Exception) {
+                log.error("[BreachNotify] Failed to notify user ${row.getStringOrNull("id")}: ${e.message}")
+            }
+        }
+
+        log.warn("[SECURITY] Breach notification dispatched by admin=$callerAdminId, notified=$notified users")
+        auditService.log(
+            "BREACH_NOTIFICATION",
+            performingAdminId = callerAdminId,
+            details = mapOf("notified" to notified.toString())
+        )
+        return notified
+    }
+
     companion object {
-        private const val INVITATION_TTL_SECONDS = 24 * 60 * 60L  // 24 hours
+        private const val INVITATION_TTL_SECONDS = 24 * 60 * 60L       // 24 hours
+        private const val WITHDRAWAL_RETENTION_SECONDS = 30 * 24 * 3600L  // 30 days
     }
 }

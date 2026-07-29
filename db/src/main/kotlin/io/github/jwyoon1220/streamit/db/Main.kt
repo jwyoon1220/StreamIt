@@ -8,7 +8,7 @@ fun main() {
     println("[db] Loaded ${ops.operations.size} operations: ${ops.operations.keys.joinToString()}")
 
     val sqlite = SqliteClient(config)
-    SchemaInitializer(sqlite).run()
+    SchemaInitializer(sqlite, ops).run()
     val dispatcher = RequestDispatcher(sqlite, ops)
     val server = UDSServer(config, dispatcher)
 

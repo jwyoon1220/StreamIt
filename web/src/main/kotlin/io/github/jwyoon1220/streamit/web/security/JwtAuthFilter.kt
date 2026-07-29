@@ -46,6 +46,13 @@ class JwtAuthFilter(private val rsaJwtProvider: RsaJwtProvider) : OncePerRequest
     }
 
     private fun extractToken(request: HttpServletRequest): String? {
+        // Try Cookie first
+        val cookies = request.cookies
+        if (cookies != null) {
+            val cookieToken = cookies.find { it.name == "accessToken" }?.value
+            if (cookieToken != null) return cookieToken
+        }
+        // Fallback to Header
         val header = request.getHeader("Authorization") ?: return null
         if (!header.startsWith("Bearer ")) return null
         return header.removePrefix("Bearer ").trim()
