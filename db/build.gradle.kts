@@ -37,6 +37,8 @@ tasks.register<Jar>("fatJar") {
         attributes["Main-Class"] = application.mainClass.get()
     }
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    // Strip signature files from signed dependency JARs to prevent SecurityException at startup
+    exclude("META-INF/*.SF", "META-INF/*.DSA", "META-INF/*.RSA", "META-INF/*.EC")
     from(sourceSets.main.get().output)
     from({
         configurations.runtimeClasspath.get().map { if (it.isDirectory) it else zipTree(it) }
