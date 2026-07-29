@@ -7,15 +7,14 @@
     "CREATE INDEX IF NOT EXISTS idx_songs_streamer_played ON songs (streamer_id, played)",
     "CREATE TABLE IF NOT EXISTS commissions (id TEXT PRIMARY KEY, streamer_id TEXT NOT NULL, title TEXT NOT NULL, description TEXT NOT NULL, price INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'OPEN', created_at TEXT NOT NULL)",
     "CREATE INDEX IF NOT EXISTS idx_commissions_streamer ON commissions (streamer_id)",
-    "CREATE UNIQUE INDEX IF NOT EXISTS idx_users_chzzk_channel_id ON users (chzzk_channel_id) WHERE chzzk_channel_id IS NOT NULL",
-    "CREATE TABLE IF NOT EXISTS songbook_sessions (streamer_id TEXT PRIMARY KEY, active INTEGER NOT NULL DEFAULT 0, started_at TEXT, stopped_at TEXT)",
-    "CREATE INDEX IF NOT EXISTS idx_songs_streamer_status ON songs (streamer_id, status)"
+    "CREATE TABLE IF NOT EXISTS songbook_sessions (streamer_id TEXT PRIMARY KEY, active INTEGER NOT NULL DEFAULT 0, started_at TEXT, stopped_at TEXT)"
   ],
   "migrations": [
     "ALTER TABLE users ADD COLUMN withdrawn_at TEXT",
     "ALTER TABLE users ADD COLUMN chzzk_enc TEXT",
     "ALTER TABLE users ADD COLUMN chzzk_iv TEXT",
     "ALTER TABLE users ADD COLUMN chzzk_channel_id TEXT",
+    "CREATE UNIQUE INDEX IF NOT EXISTS idx_users_chzzk_channel_id ON users (chzzk_channel_id) WHERE chzzk_channel_id IS NOT NULL",
     "ALTER TABLE songs ADD COLUMN album TEXT",
     "ALTER TABLE songs ADD COLUMN spotify_id TEXT",
     "ALTER TABLE songs ADD COLUMN spotify_url TEXT",
@@ -23,7 +22,8 @@
     "ALTER TABLE songs ADD COLUMN source TEXT NOT NULL DEFAULT 'WEB'",
     "ALTER TABLE songs ADD COLUMN status TEXT NOT NULL DEFAULT 'PENDING'",
     "ALTER TABLE songs ADD COLUMN position INTEGER NOT NULL DEFAULT 0",
-    "ALTER TABLE songs ADD COLUMN memo TEXT"
+    "ALTER TABLE songs ADD COLUMN memo TEXT",
+    "CREATE INDEX IF NOT EXISTS idx_songs_streamer_status ON songs (streamer_id, status)"
   ],
   "operations": {
 
