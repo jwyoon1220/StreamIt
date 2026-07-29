@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/header :: head('마이페이지')}"></head>
+<body>
+    <div id="app">
+        <header th:replace="~{fragments/header :: header}"></header>
+        <main class="main-content">
+            <div class="auth-container glass-card" style="max-width:600px;">
+                <div class="auth-header">
+                    <h2>마이페이지</h2>
+                    <p style="color:var(--text-muted);font-size:0.9rem;">계정 정보 및 설정</p>
+                </div>
+
+                <div id="my-content" style="display:none;">
+                    <!-- 계정 정보 -->
+                    <section style="margin-bottom:2rem;">
+                        <h3 style="font-size:1rem;font-weight:600;margin-bottom:1rem;color:var(--text-muted);">계정 정보</h3>
+                        <div style="display:flex;flex-direction:column;gap:0.75rem;">
+                            <div class="glass-card" style="padding:1rem;border-radius:12px;">
+                                <span style="font-size:0.8rem;color:var(--text-muted);">역할</span>
+                                <div id="my-role" style="font-weight:600;margin-top:0.2rem;"></div>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- 시청자일 때: 스트리머 전환 -->
+                    <section id="become-streamer-section" style="display:none;margin-bottom:2rem;">
+                        <h3 style="font-size:1rem;font-weight:600;margin-bottom:0.5rem;">스트리머로 전환</h3>
+                        <p style="font-size:0.85rem;color:var(--text-muted);margin-bottom:1rem;">
+                            치지직 채널을 연결하면 노래책 서비스를 사용할 수 있습니다.
+                        </p>
+                        <form id="become-streamer-form">
+                            <div class="form-group">
+                                <label for="chzzk-url">치지직 채널 URL</label>
+                                <div class="input-wrapper">
+                                    <input type="url" id="chzzk-url" class="form-input"
+                                        placeholder="https://chzzk.naver.com/abcdef1234567890abcdef1234567890"
+                                        pattern="^https://chzzk\.naver\.com/[0-9a-f]{32}$"
+                                        required>
+                                </div>
+                                <small style="color:var(--text-muted);font-size:0.78rem;">
+                                    치지직 채널 페이지의 URL을 그대로 붙여넣으세요.
+                                </small>
+                            </div>
+                            <button type="submit" class="form-submit-btn">스트리머로 전환</button>
+                        </form>
+                    </section>
+
+                    <!-- 스트리머일 때: 노래책 바로가기 -->
+                    <section id="streamer-section" style="display:none;margin-bottom:2rem;">
+                        <h3 style="font-size:1rem;font-weight:600;margin-bottom:1rem;">노래책</h3>
+                        <div style="display:flex;gap:1rem;flex-wrap:wrap;">
+                            <a href="/songbook/manage" class="nav-btn" style="text-decoration:none;padding:0.75rem 1.5rem;">
+                                노래책 관리
+                            </a>
+                            <button class="form-submit-btn" style="background:var(--bg-secondary);color:var(--text-primary);width:auto;padding:0.75rem 1.5rem;"
+                                id="copy-viewer-link-btn">시청자 링크 복사</button>
+                        </div>
+                        <p id="streamer-chzzk-info" style="font-size:0.82rem;color:var(--text-muted);margin-top:0.75rem;"></p>
+                    </section>
+                </div>
+
+                <div id="my-loading" style="text-align:center;padding:2rem;color:var(--text-muted);">
+                    불러오는 중...
+                </div>
+                <div id="my-unauth" style="display:none;text-align:center;padding:2rem;">
+                    <p style="color:var(--text-muted);margin-bottom:1rem;">로그인이 필요합니다.</p>
+                    <a href="/login" class="nav-btn">로그인</a>
+                </div>
+            </div>
+        </main>
+        <footer th:replace="~{fragments/footer :: footer}"></footer>
+    </div>
+    <script th:src="@{/js/app.js}"></script>
+    <script>
+    (async function() {
+        const loading = document.getElementById('my-loading');
+        const content = document.getElementById('my-content');
+        const unauth  = document.getElementById('my-unauth');
+
+        const user = JSON.parse(localStorage.getItem('user'));
+        if (!user) {
+            loading.style.display = 'none';
+            unauth.style.display = 'block';
+            return;
+        }
+
+        loading.style.display = 'none';
+        content.style.display = 'block';
+
+        const roleEl = document.getElementById('my-role');
+        const roleLabels = {
+            'ROLE_USER': '시청자',
+            'ROLE_STREAMER': '스트리머',
+            'ROLE_ADMIN': '관리자',
+            'ROLE_SUPER_ADMIN': '최고 관리자'
+        };
+        roleEl.textContent = roleLabels[user.role] || user.role;
+
+        if (user.role === 'ROLE_STREAMER') {
+            document.getElementById('streamer-section').style.display = 'block';
+            // Try to show chzzk channel info
+            const chzzkId = localStorage.getItem('chzzkId') || '';
+            if (chzzkId) {
+                document.getElementById('streamer-chzzk-info').textContent =
+                    '시청자 링크: ' + location.origin + '/songbook/' + chzzkId;
+            }
+        } else if (user.role === 'ROLE_USER') {
+            document.getElementById('become-streamer-section').style.display = 'block';
+        }
+
+        // Copy viewer link
+        document.getElementById('copy-viewer-link-btn')?.addEventListener('click', function() {
+            const chzzkId = localStorage.getItem('chzzkId') || '';
+            if (!chzzkId) { Toast.show('치지직 채널 정보가 없습니다', 'warning'); return; }
+            navigator.clipboard.writeText(location.origin + '/songbook/' + chzzkId)
+                .then(() => Toast.show('링크가 복사되었습니다!', 'success'))
+                .catch(() => Toast.show('복사 실패', 'danger'));
+        });
+
+        // Become streamer form
+        const form = document.getElementById('become-streamer-form');
+        if (form) {
+            form.addEventListener('submit', async function(e) {
+                e.preventDefault();
+                const url = document.getElementById('chzzk-url').value.trim();
+                try {
+                    const res = await apiRequest('POST', '/api/v1/profile/become-streamer', { chzzkChannelUrl: url });
+                    if (res?.data) {
+                        const d = res.data;
+                        state.user = { userId: d.userId, role: d.role };
+                        localStorage.setItem('user', JSON.stringify(state.user));
+                        const chzzkId = url.replace('https://chzzk.naver.com/', '');
+                        localStorage.setItem('chzzkId', chzzkId);
+                        Toast.show('스트리머로 전환되었습니다!', 'success');
+                        setTimeout(() => location.reload(), 1200);
+                    }
+                } catch (err) {
+                    Toast.show(err.message, 'danger');
+                }
+            });
+        }
+    })();
+    </script>
+</body>
+</html>

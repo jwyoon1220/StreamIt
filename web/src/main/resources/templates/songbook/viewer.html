@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/header :: head('신청곡')}"></head>
+<body>
+    <div id="app">
+        <header th:replace="~{fragments/header :: header}"></header>
+        <main class="main-content" style="padding-top:2rem;">
+
+            <!-- 상태 배너 -->
+            <div id="session-banner" style="text-align:center;margin-bottom:1.5rem;display:none;">
+                <span id="session-badge" style="
+                    display:inline-flex;align-items:center;gap:0.5rem;
+                    padding:0.4rem 1rem;border-radius:20px;font-size:0.85rem;font-weight:600;">
+                </span>
+            </div>
+
+            <div style="display:grid;grid-template-columns:1fr 380px;gap:1.5rem;max-width:1100px;margin:0 auto;" class="songbook-grid">
+
+                <!-- 큐 목록 -->
+                <section>
+                    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1rem;">
+                        <h2 style="font-size:1.2rem;font-weight:700;">신청곡 목록</h2>
+                        <input type="search" id="queue-search" placeholder="제목 또는 신청자 검색..."
+                            style="padding:0.5rem 1rem;border-radius:10px;border:1px solid var(--border);
+                                   background:var(--bg-secondary);color:var(--text-primary);font-size:0.85rem;width:220px;">
+                    </div>
+                    <div id="queue-list" style="display:flex;flex-direction:column;gap:0.75rem;">
+                        <div id="queue-loading" style="text-align:center;padding:3rem;color:var(--text-muted);">
+                            불러오는 중...
+                        </div>
+                        <div id="queue-empty" style="display:none;text-align:center;padding:3rem;color:var(--text-muted);">
+                            아직 신청곡이 없습니다.
+                        </div>
+                    </div>
+                </section>
+
+                <!-- 신청 폼 -->
+                <aside>
+                    <div class="glass-card" style="padding:1.5rem;border-radius:16px;position:sticky;top:80px;">
+                        <h3 style="font-size:1rem;font-weight:700;margin-bottom:1rem;">신청곡 추가</h3>
+
+                        <div id="request-closed" style="display:none;text-align:center;padding:1rem;color:var(--text-muted);">
+                            현재 신청을 받고 있지 않습니다.
+                        </div>
+
+                        <div id="request-form-wrap">
+                            <!-- Spotify 검색 -->
+                            <div class="form-group" style="margin-bottom:0.75rem;">
+                                <label style="font-size:0.85rem;">곡 검색 (Spotify)</label>
+                                <div style="display:flex;gap:0.5rem;">
+                                    <input type="text" id="spotify-search-input" class="form-input"
+                                        placeholder="제목 또는 아티스트..."
+                                        style="flex:1;font-size:0.85rem;">
+                                    <button type="button" id="spotify-search-btn"
+                                        style="padding:0.5rem 0.75rem;border-radius:10px;
+                                               background:var(--primary);color:#fff;border:none;cursor:pointer;font-size:0.8rem;white-space:nowrap;">
+                                        검색
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- Spotify 검색 결과 -->
+                            <div id="spotify-results" style="display:none;max-height:240px;overflow-y:auto;
+                                border:1px solid var(--border);border-radius:10px;margin-bottom:0.75rem;">
+                            </div>
+
+                            <!-- 선택된 곡 표시 -->
+                            <div id="selected-track" style="display:none;
+                                background:var(--bg-secondary);border-radius:10px;padding:0.75rem;
+                                margin-bottom:0.75rem;display:none;align-items:center;gap:0.75rem;">
+                                <img id="selected-cover" src="" alt="" width="40" height="40"
+                                    style="border-radius:6px;object-fit:cover;display:none;">
+                                <div>
+                                    <div id="selected-title" style="font-weight:600;font-size:0.9rem;"></div>
+                                    <div id="selected-artist" style="font-size:0.78rem;color:var(--text-muted);"></div>
+                                </div>
+                                <button type="button" id="clear-track-btn"
+                                    style="margin-left:auto;background:none;border:none;color:var(--text-muted);cursor:pointer;font-size:1.1rem;">✕</button>
+                            </div>
+
+                            <!-- 직접 입력 -->
+                            <div id="manual-input-section">
+                                <div class="form-group" style="margin-bottom:0.75rem;">
+                                    <label style="font-size:0.85rem;">곡 제목 <span style="color:var(--danger);">*</span></label>
+                                    <input type="text" id="req-title" class="form-input"
+                                        placeholder="곡 제목을 입력하세요" maxlength="200" style="font-size:0.85rem;">
+                                </div>
+                                <div class="form-group" style="margin-bottom:0.75rem;">
+                                    <label style="font-size:0.85rem;">아티스트 (선택)</label>
+                                    <input type="text" id="req-artist" class="form-input"
+                                        placeholder="아티스트명" maxlength="200" style="font-size:0.85rem;">
+                                </div>
+                            </div>
+
+                            <div class="form-group" style="margin-bottom:1rem;">
+                                <label style="font-size:0.85rem;">닉네임 <span style="color:var(--danger);">*</span></label>
+                                <input type="text" id="req-name" class="form-input"
+                                    placeholder="닉네임을 입력하세요" maxlength="100" style="font-size:0.85rem;">
+                            </div>
+
+                            <button type="button" id="submit-request-btn" class="form-submit-btn" style="font-size:0.9rem;">
+                                신청하기
+                            </button>
+                        </div>
+                    </div>
+                </aside>
+            </div>
+        </main>
+        <footer th:replace="~{fragments/footer :: footer}"></footer>
+    </div>
+    <script th:src="@{/js/app.js}"></script>
+    <script th:inline="javascript">
+    const CHZZK_ID = /*[[${chzzkId}]]*/ '';
+
+    let selectedTrack = null;
+    let queueData = [];
+
+    const statusLabels = {
+        PENDING:  { text: '대기중',   color: '#6366f1' },
+        APPROVED: { text: '승인됨',   color: '#10b981' },
+        PLAYING:  { text: '재생중 🎵', color: '#f59e0b' },
+        PLAYED:   { text: '완료',     color: '#6b7280' },
+        REJECTED: { text: '거절됨',   color: '#ef4444' }
+    };
+
+    // ── Init ─────────────────────────────────────────────────────────────────
+    async function init() {
+        // Pre-fill name from localStorage if logged in
+        const user = JSON.parse(localStorage.getItem('user'));
+        if (user) {
+            document.getElementById('req-name').value = user.userId?.split('@')[0] || '';
+        }
+
+        await Promise.all([checkSession(), loadQueue()]);
+        connectWebSocket();
+    }
+
+    async function checkSession() {
+        try {
+            const res = await fetch(`/api/v1/songbook/${CHZZK_ID}/session`);
+            const d = await res.json();
+            const active = d.data?.active || false;
+            const banner = document.getElementById('session-banner');
+            const badge  = document.getElementById('session-badge');
+            banner.style.display = 'block';
+            if (active) {
+                badge.style.background = 'rgba(16,185,129,0.15)';
+                badge.style.color = '#10b981';
+                badge.innerHTML = '<span style="width:8px;height:8px;border-radius:50%;background:#10b981;display:inline-block;"></span> 신청 받는 중';
+                document.getElementById('request-form-wrap').style.display = 'block';
+                document.getElementById('request-closed').style.display = 'none';
+            } else {
+                badge.style.background = 'rgba(107,114,128,0.15)';
+                badge.style.color = '#6b7280';
+                badge.innerHTML = '신청 마감';
+                document.getElementById('request-form-wrap').style.display = 'none';
+                document.getElementById('request-closed').style.display = 'block';
+            }
+        } catch (e) { console.error(e); }
+    }
+
+    async function loadQueue() {
+        try {
+            const res = await fetch(`/api/v1/songbook/${CHZZK_ID}/queue`);
+            const d = await res.json();
+            queueData = d.data || [];
+            renderQueue(queueData);
+        } catch (e) {
+            document.getElementById('queue-loading').textContent = '불러오기 실패';
+        }
+    }
+
+    function renderQueue(songs) {
+        const loading = document.getElementById('queue-loading');
+        const empty   = document.getElementById('queue-empty');
+        const list    = document.getElementById('queue-list');
+
+        loading.style.display = 'none';
+        const items = list.querySelectorAll('.queue-item');
+        items.forEach(el => el.remove());
+
+        if (songs.length === 0) {
+            empty.style.display = 'block';
+            return;
+        }
+        empty.style.display = 'none';
+
+        songs.forEach(song => {
+            const el = createSongCard(song);
+            list.appendChild(el);
+        });
+    }
+
+    function createSongCard(song) {
+        const st = statusLabels[song.status] || { text: song.status, color: '#6366f1' };
+        const div = document.createElement('div');
+        div.className = 'glass-card queue-item';
+        div.dataset.id = song.id;
+        div.style.cssText = 'padding:1rem;border-radius:14px;display:flex;align-items:center;gap:1rem;';
+        const sourceIcon = { WEB: '🌐', CHAT: '💬', DONATION: '💝' }[song.source] || '';
+        div.innerHTML = `
+            ${song.coverUrl ? `<img src="${escHtml(song.coverUrl)}" alt="" width="52" height="52"
+                style="border-radius:8px;object-fit:cover;flex-shrink:0;">` :
+                `<div style="width:52px;height:52px;border-radius:8px;background:var(--bg-secondary);flex-shrink:0;
+                    display:flex;align-items:center;justify-content:center;font-size:1.4rem;">🎵</div>`}
+            <div style="flex:1;min-width:0;">
+                <div style="font-weight:600;font-size:0.95rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+                    ${escHtml(song.title)}</div>
+                <div style="font-size:0.8rem;color:var(--text-muted);">${escHtml(song.artist || '')}</div>
+                <div style="font-size:0.78rem;color:var(--text-muted);margin-top:0.2rem;">
+                    ${sourceIcon} ${escHtml(song.requestedBy)}
+                </div>
+            </div>
+            <span style="background:${st.color}20;color:${st.color};padding:0.25rem 0.6rem;
+                border-radius:20px;font-size:0.75rem;font-weight:600;white-space:nowrap;">${st.text}</span>
+        `;
+        return div;
+    }
+
+    // ── Search ────────────────────────────────────────────────────────────────
+    document.getElementById('spotify-search-btn').addEventListener('click', searchSpotify);
+    document.getElementById('spotify-search-input').addEventListener('keydown', e => {
+        if (e.key === 'Enter') searchSpotify();
+    });
+
+    async function searchSpotify() {
+        const q = document.getElementById('spotify-search-input').value.trim();
+        if (!q) return;
+        const btn = document.getElementById('spotify-search-btn');
+        btn.disabled = true; btn.textContent = '...';
+        try {
+            const res = await fetch(`/api/v1/songbook/search/spotify?q=${encodeURIComponent(q)}`);
+            const d = await res.json();
+            renderSpotifyResults(d.data || []);
+        } catch (e) { Toast.show('Spotify 검색 실패', 'danger'); }
+        finally { btn.disabled = false; btn.textContent = '검색'; }
+    }
+
+    function renderSpotifyResults(tracks) {
+        const container = document.getElementById('spotify-results');
+        container.innerHTML = '';
+        if (tracks.length === 0) {
+            container.style.display = 'block';
+            container.innerHTML = '<div style="padding:1rem;text-align:center;color:var(--text-muted);font-size:0.85rem;">결과 없음</div>';
+            return;
+        }
+        container.style.display = 'block';
+        tracks.forEach(track => {
+            const item = document.createElement('div');
+            item.style.cssText = 'display:flex;align-items:center;gap:0.75rem;padding:0.65rem 0.75rem;cursor:pointer;border-bottom:1px solid var(--border);';
+            item.innerHTML = `
+                ${track.coverUrl ? `<img src="${escHtml(track.coverUrl)}" alt="" width="36" height="36" style="border-radius:4px;flex-shrink:0;">` : ''}
+                <div style="flex:1;min-width:0;">
+                    <div style="font-size:0.85rem;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escHtml(track.name)}</div>
+                    <div style="font-size:0.75rem;color:var(--text-muted);">${escHtml(track.artist)} · ${escHtml(track.album)}</div>
+                </div>
+            `;
+            item.addEventListener('mouseenter', () => item.style.background = 'var(--bg-secondary)');
+            item.addEventListener('mouseleave', () => item.style.background = '');
+            item.addEventListener('click', () => selectTrack(track));
+            container.appendChild(item);
+        });
+    }
+
+    function selectTrack(track) {
+        selectedTrack = track;
+        document.getElementById('req-title').value = track.name;
+        document.getElementById('req-artist').value = track.artist;
+
+        const sel = document.getElementById('selected-track');
+        sel.style.display = 'flex';
+        document.getElementById('selected-title').textContent = track.name;
+        document.getElementById('selected-artist').textContent = track.artist + ' · ' + track.album;
+        const cover = document.getElementById('selected-cover');
+        if (track.coverUrl) { cover.src = track.coverUrl; cover.style.display = 'block'; }
+
+        document.getElementById('spotify-results').style.display = 'none';
+        document.getElementById('manual-input-section').style.display = 'none';
+    }
+
+    document.getElementById('clear-track-btn').addEventListener('click', () => {
+        selectedTrack = null;
+        document.getElementById('selected-track').style.display = 'none';
+        document.getElementById('manual-input-section').style.display = 'block';
+        document.getElementById('req-title').value = '';
+        document.getElementById('req-artist').value = '';
+    });
+
+    // ── Submit ────────────────────────────────────────────────────────────────
+    document.getElementById('submit-request-btn').addEventListener('click', async () => {
+        const name  = document.getElementById('req-name').value.trim();
+        const title = document.getElementById('req-title').value.trim();
+        const artist = document.getElementById('req-artist').value.trim();
+
+        if (!name) { Toast.show('닉네임을 입력해 주세요', 'warning'); return; }
+        if (!title) { Toast.show('곡 제목을 입력해 주세요', 'warning'); return; }
+
+        const btn = document.getElementById('submit-request-btn');
+        btn.disabled = true;
+        try {
+            const body = { name, title, artist: artist || null };
+            if (selectedTrack) {
+                body.spotifyId  = selectedTrack.id;
+                body.spotifyUrl = selectedTrack.externalUrl;
+                body.coverUrl   = selectedTrack.coverUrl;
+                body.album      = selectedTrack.album;
+            }
+            await apiRequest('POST', `/api/v1/songbook/${CHZZK_ID}/request`, body);
+            Toast.show('신청이 완료되었습니다!', 'success');
+            document.getElementById('req-title').value = '';
+            document.getElementById('req-artist').value = '';
+            document.getElementById('clear-track-btn').click();
+        } catch (err) {
+            Toast.show(err.message, 'danger');
+        } finally {
+            btn.disabled = false;
+        }
+    });
+
+    // ── WebSocket ─────────────────────────────────────────────────────────────
+    function connectWebSocket() {
+        const ws = new WebSocket(`ws://${location.host}/ws/songbook?chzzkId=${CHZZK_ID}`);
+        ws.addEventListener('message', e => {
+            try {
+                const msg = JSON.parse(e.data);
+                if (msg.event === 'QUEUE_UPDATE') {
+                    const existing = queueData.findIndex(s => s.id === msg.song.id);
+                    if (existing >= 0) queueData[existing] = msg.song;
+                    else queueData.push(msg.song);
+                    const active = queueData.filter(s => ['PENDING','APPROVED','PLAYING'].includes(s.status));
+                    active.sort((a, b) => a.position - b.position || a.createdAt.localeCompare(b.createdAt));
+                    renderQueue(active);
+                } else if (msg.event === 'SONG_DELETED') {
+                    queueData = queueData.filter(s => s.id !== msg.songId);
+                    renderQueue(queueData.filter(s => ['PENDING','APPROVED','PLAYING'].includes(s.status)));
+                } else if (msg.event === 'SESSION_STARTED' || msg.event === 'SESSION_STOPPED') {
+                    checkSession();
+                }
+            } catch (err) { console.warn('WS parse error', err); }
+        });
+        ws.addEventListener('close', () => setTimeout(connectWebSocket, 3000));
+    }
+
+    // ── Search filter ─────────────────────────────────────────────────────────
+    document.getElementById('queue-search').addEventListener('input', e => {
+        const q = e.target.value.toLowerCase();
+        const items = document.querySelectorAll('.queue-item');
+        items.forEach(el => {
+            const text = el.textContent.toLowerCase();
+            el.style.display = text.includes(q) ? '' : 'none';
+        });
+    });
+
+    function escHtml(s) {
+        return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    }
+
+    init();
+    </script>
+    <style>
+    @media (max-width: 700px) {
+        .songbook-grid { grid-template-columns: 1fr !important; }
+    }
+    </style>
+</body>
+</html>
