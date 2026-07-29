@@ -43,3 +43,7 @@ bin/
 
 ### Mac OS ###
 .DS_Store
+/web/logs/audit.log
+/db/streamit.db-shm
+/db/streamit.db-wal
+/db/streamit.sock
