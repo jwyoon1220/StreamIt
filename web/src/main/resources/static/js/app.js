@@ -409,7 +409,7 @@ window.handleCreateInvitation = async function(e) {
     setButtonLoading(submitBtn, true, '발송 중...');
 
     try {
-        await apiRequest('POST', '/api/v1/admin/invitations', { inviteeEmail: email, role });
+        await apiRequest('POST', '/api/v1/admin/invitations', { email, role });
         Toast.show('초대 토큰이 생성되었습니다. 서버 콘솔 로그를 확인해 주세요.', 'success');
         e.target.reset();
     } catch (err) {
