@@ -9,10 +9,11 @@ import io.github.jwyoon1220.streamit.web.common.getString
 import io.github.jwyoon1220.streamit.web.common.getStringOrNull
 import io.github.jwyoon1220.streamit.web.common.jsonParams
 import io.github.jwyoon1220.streamit.web.ipc.UdsClient
-import io.github.jwyoon1220.streamit.web.songbook.dto.ManualSongAddDto
+import io.github.jwyoon1220.streamit.web.songbook.dto.AllowedSongDto
 import io.github.jwyoon1220.streamit.web.songbook.dto.SessionStatusDto
 import io.github.jwyoon1220.streamit.web.songbook.dto.SongDto
 import io.github.jwyoon1220.streamit.web.songbook.dto.SongRequestDto
+import io.github.jwyoon1220.streamit.web.songbook.dto.SpotifyTrackDto
 import jakarta.annotation.PostConstruct
 import kotlinx.serialization.json.JsonElement
 import org.springframework.stereotype.Service
@@ -32,7 +33,12 @@ class SongbookService(
         runCatching { execute("ClearAllActiveSessions") }
     }
 
-    // ── Public: queue & session status ───────────────────────────────────────
+    // ── Public: allowed songs & queue ────────────────────────────────────────
+
+    fun listAllowedSongs(chzzkId: String): List<AllowedSongDto> {
+        val streamerId = resolveStreamerId(chzzkId)
+        return queryRows("ListAllowedSongs", "streamerId" to streamerId).map { it.toAllowedSongDto() }
+    }
 
     fun getQueue(chzzkId: String, forViewer: Boolean = true): List<SongDto> {
         val streamerId = resolveStreamerId(chzzkId)
@@ -49,22 +55,30 @@ class SongbookService(
         return SessionStatusDto(active = active, startedAt = row.getStringOrNull("started_at"))
     }
 
-    // ── Public: web song request ─────────────────────────────────────────────
+    // ── Public: viewer song request (from allowed list) ──────────────────────
 
     fun requestSong(chzzkId: String, req: SongRequestDto): SongDto {
         val streamerId = resolveStreamerId(chzzkId)
         ensureSessionActive(streamerId)
 
+        val allowedRows = queryRows("GetAllowedSongById", "id" to req.allowedSongId)
+        val allowed = allowedRows.firstOrNull() ?: throw AppException.NotFound("허용되지 않은 곡입니다")
+        if (allowed.getString("streamer_id") != streamerId) throw AppException.Forbidden("이 스트리머의 허용 목록에 없는 곡입니다")
+
+        val duplicate = queryRows("FindActiveSongByAllowedSongId", "streamerId" to streamerId, "allowedSongId" to req.allowedSongId)
+        if (duplicate.isNotEmpty()) throw AppException.Conflict("이미 신청된 곡입니다")
+
         val position = nextPosition(streamerId)
         val song = insertSong(
             streamerId = streamerId,
-            title = req.title,
-            artist = req.artist,
-            album = req.album,
-            spotifyId = req.spotifyId,
-            spotifyUrl = req.spotifyUrl,
-            coverUrl = req.coverUrl,
-            requestedBy = req.name,
+            allowedSongId = req.allowedSongId,
+            title = allowed.getString("title"),
+            artist = allowed.getStringOrNull("artist"),
+            album = allowed.getStringOrNull("album"),
+            spotifyId = allowed.getStringOrNull("spotify_id"),
+            spotifyUrl = allowed.getStringOrNull("spotify_url"),
+            coverUrl = allowed.getStringOrNull("cover_url"),
+            requestedBy = "시청자",
             source = "WEB",
             position = position
         )
@@ -82,6 +96,7 @@ class SongbookService(
         val position = nextPosition(streamerId)
         val song = insertSong(
             streamerId = streamerId,
+            allowedSongId = null,
             title = title,
             artist = null,
             album = null,
@@ -93,6 +108,40 @@ class SongbookService(
             position = position
         )
         broadcast(chzzkId, "QUEUE_UPDATE", song)
+    }
+
+    // ── Streamer: allowed songs management ───────────────────────────────────
+
+    fun addAllowedSong(streamerId: String, dto: SpotifyTrackDto): AllowedSongDto {
+        val id = UUID.randomUUID().toString()
+        val now = Instant.now().toString()
+        execute("CreateAllowedSong",
+            "id" to id,
+            "streamerId" to streamerId,
+            "title" to dto.name,
+            "artist" to dto.artist,
+            "album" to dto.album,
+            "spotifyId" to dto.id,
+            "spotifyUrl" to dto.externalUrl,
+            "coverUrl" to dto.coverUrl,
+            "createdAt" to now
+        )
+        runCatching { broadcastEvent(getChzzkId(streamerId), "ALLOWED_SONGS_UPDATED") }
+        return AllowedSongDto(
+            id = id,
+            title = dto.name,
+            artist = dto.artist.ifBlank { null },
+            album = dto.album,
+            spotifyId = dto.id,
+            spotifyUrl = dto.externalUrl,
+            coverUrl = dto.coverUrl,
+            createdAt = now
+        )
+    }
+
+    fun deleteAllowedSong(streamerId: String, allowedSongId: String) {
+        execute("DeleteAllowedSong", "id" to allowedSongId, "streamerId" to streamerId)
+        runCatching { broadcastEvent(getChzzkId(streamerId), "ALLOWED_SONGS_UPDATED") }
     }
 
     // ── Streamer session management ──────────────────────────────────────────
@@ -120,25 +169,6 @@ class SongbookService(
     }
 
     // ── Streamer queue management ────────────────────────────────────────────
-
-    fun addManually(streamerId: String, dto: ManualSongAddDto): SongDto {
-        val chzzkId = getChzzkId(streamerId)
-        val position = nextPosition(streamerId)
-        val song = insertSong(
-            streamerId = streamerId,
-            title = dto.title,
-            artist = dto.artist,
-            album = dto.album,
-            spotifyId = dto.spotifyId,
-            spotifyUrl = dto.spotifyUrl,
-            coverUrl = dto.coverUrl,
-            requestedBy = "스트리머",
-            source = "WEB",
-            position = position
-        )
-        broadcast(chzzkId, "QUEUE_UPDATE", song)
-        return song
-    }
 
     fun updateStatus(songId: String, streamerId: String, status: String): SongDto {
         validateStatus(status)
@@ -169,7 +199,6 @@ class SongbookService(
         val song = requireSongOwner(songId, streamerId)
         execute("DeleteSongFromQueue", "id" to songId)
         broadcastDelete(getChzzkId(streamerId), songId)
-        // suppress unused warning
         song.id
     }
 
@@ -200,7 +229,7 @@ class SongbookService(
     }
 
     private fun insertSong(
-        streamerId: String, title: String, artist: String?, album: String?,
+        streamerId: String, allowedSongId: String?, title: String, artist: String?, album: String?,
         spotifyId: String?, spotifyUrl: String?, coverUrl: String?,
         requestedBy: String, source: String, position: Int
     ): SongDto {
@@ -209,6 +238,7 @@ class SongbookService(
         execute("AddSongToQueue",
             "id" to id,
             "streamerId" to streamerId,
+            "allowedSongId" to allowedSongId,
             "title" to title,
             "artist" to (artist ?: ""),
             "album" to album,
@@ -221,7 +251,8 @@ class SongbookService(
             "createdAt" to now
         )
         return SongDto(
-            id = id, title = title, artist = artist?.ifBlank { null }, album = album,
+            id = id, allowedSongId = allowedSongId, title = title,
+            artist = artist?.ifBlank { null }, album = album,
             spotifyId = spotifyId, spotifyUrl = spotifyUrl, coverUrl = coverUrl,
             requestedBy = requestedBy, source = source, status = "PENDING",
             position = position, memo = null, createdAt = now
@@ -236,7 +267,7 @@ class SongbookService(
     }
 
     private fun validateStatus(status: String) {
-        val allowed = setOf("APPROVED", "PLAYING", "PLAYED", "REJECTED", "PENDING")
+        val allowed = setOf("PLAYING", "PLAYED", "REJECTED", "PENDING")
         if (status !in allowed) throw AppException.BadRequest("Invalid status: $status")
     }
 
@@ -255,6 +286,7 @@ class SongbookService(
 
     private fun Map<String, JsonElement>.toSongDto() = SongDto(
         id = getString("id"),
+        allowedSongId = getStringOrNull("allowed_song_id"),
         title = getString("title"),
         artist = getStringOrNull("artist")?.ifBlank { null },
         album = getStringOrNull("album"),
@@ -266,6 +298,17 @@ class SongbookService(
         status = getStringOrNull("status") ?: "PENDING",
         position = getInt("position"),
         memo = getStringOrNull("memo"),
+        createdAt = getString("created_at")
+    )
+
+    private fun Map<String, JsonElement>.toAllowedSongDto() = AllowedSongDto(
+        id = getString("id"),
+        title = getString("title"),
+        artist = getStringOrNull("artist")?.ifBlank { null },
+        album = getStringOrNull("album"),
+        spotifyId = getStringOrNull("spotify_id"),
+        spotifyUrl = getStringOrNull("spotify_url"),
+        coverUrl = getStringOrNull("cover_url"),
         createdAt = getString("created_at")
     )
 

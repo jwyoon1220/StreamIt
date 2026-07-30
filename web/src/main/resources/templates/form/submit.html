@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/header :: head('폼 응답')}"></head>
+<body>
+    <div id="app">
+        <header th:replace="~{fragments/header :: header}"></header>
+        <main class="main-content" data-form-id="${formId}" th:attr="data-form-id=${formId}" style="padding-top:1.5rem;">
+            <div style="max-width:680px;margin:0 auto;">
+
+                <div id="form-not-found" style="display:none;text-align:center;padding:4rem 1rem;">
+                    <p style="font-size:2rem;margin-bottom:0.75rem;">🔍</p>
+                    <h2 style="font-size:1.2rem;font-weight:700;margin-bottom:0.5rem;">폼을 찾을 수 없습니다</h2>
+                    <p style="color:var(--text-muted);">링크가 잘못되었거나 폼이 삭제되었습니다.</p>
+                </div>
+
+                <div id="form-content" style="display:none;">
+                    <div id="form-closed-banner" class="glass-card" style="display:none;padding:0.9rem 1.2rem;margin-bottom:1.2rem;border-radius:12px;background:rgba(239,68,68,0.12);border:1px solid rgba(239,68,68,0.3);text-align:center;">
+                        <span style="color:#f87171;font-weight:600;">🔒 이 폼은 마감되었습니다</span>
+                    </div>
+
+                    <div class="glass-card" style="padding:2rem;border-radius:20px;margin-bottom:1.5rem;">
+                        <h1 id="form-title" style="font-size:1.5rem;font-weight:800;margin-bottom:0.5rem;"></h1>
+                        <p id="form-description" style="color:var(--text-muted);margin-bottom:0.75rem;line-height:1.6;"></p>
+                        <span id="form-license" class="form-license-badge" style="display:inline-block;padding:0.2rem 0.65rem;border-radius:20px;background:rgba(99,102,241,0.15);color:var(--primary-light);font-size:0.78rem;font-weight:600;"></span>
+                    </div>
+
+                    <form id="form-submit-form" class="glass-card" style="padding:1.75rem;border-radius:20px;">
+                        <div id="form-fields-container"></div>
+
+                        <div id="nickname-group" style="display:none;margin-top:1.25rem;">
+                            <label class="form-label" for="submit-nickname">닉네임 <span style="color:var(--text-muted);font-size:0.8rem;font-weight:400;">(선택)</span></label>
+                            <input type="text" id="submit-nickname" class="form-input" placeholder="표시할 닉네임 (미입력 시 익명)" maxlength="100">
+                        </div>
+
+                        <div id="email-group" style="display:none;margin-top:1.25rem;">
+                            <label class="form-label" for="submit-email">이메일 <span style="color:var(--text-muted);font-size:0.8rem;font-weight:400;">(선택 · 암호화 저장)</span></label>
+                            <input type="email" id="submit-email" class="form-input" placeholder="이메일 주소 (선택적으로 제공)" maxlength="320">
+                        </div>
+
+                        <div id="form-alert-container" style="margin-top:1rem;"></div>
+
+                        <button type="submit" id="form-submit-btn" class="form-submit-btn" style="margin-top:1.5rem;">
+                            제출하기
+                        </button>
+                    </form>
+
+                    <div id="form-success" style="display:none;text-align:center;padding:3rem 1rem;" class="glass-card">
+                        <p style="font-size:2.5rem;margin-bottom:0.75rem;">✅</p>
+                        <h2 style="font-size:1.3rem;font-weight:700;margin-bottom:0.5rem;">제출이 완료됐습니다!</h2>
+                        <p style="color:var(--text-muted);">응답해 주셔서 감사합니다.</p>
+                    </div>
+                </div>
+
+            </div>
+        </main>
+        <div th:replace="~{fragments/footer :: footer}"></div>
+    </div>
+    <script th:src="@{/js/form-submit.js}"></script>
+</body>
+</html>

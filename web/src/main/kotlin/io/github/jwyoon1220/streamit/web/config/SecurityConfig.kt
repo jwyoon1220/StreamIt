@@ -21,6 +21,15 @@ class SecurityConfig(private val jwtAuthFilter: JwtAuthFilter) {
             .csrf { it.disable() }
             .sessionManagement { it.sessionCreationPolicy(SessionCreationPolicy.STATELESS) }
             .headers { headers ->
+                // HSTS: 1 year, includeSubDomains, preload
+                headers.httpStrictTransportSecurity { hsts ->
+                    hsts.includeSubDomains(true)
+                    hsts.preload(true)
+                    hsts.maxAgeInSeconds(31536000)
+                }
+                headers.frameOptions { it.deny() }
+                headers.contentTypeOptions { }
+                headers.referrerPolicy { it.policy(org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy.STRICT_ORIGIN_WHEN_CROSS_ORIGIN) }
                 headers.contentSecurityPolicy { csp ->
                     csp.policyDirectives(
                         "default-src 'self'; " +
@@ -49,12 +58,18 @@ class SecurityConfig(private val jwtAuthFilter: JwtAuthFilter) {
                     .requestMatchers(HttpMethod.POST, "/api/v1/auth/**").permitAll()
                     .requestMatchers(HttpMethod.POST, "/api/v1/admin/register").permitAll()
                     // Public songbook APIs
+                    .requestMatchers(HttpMethod.GET, "/api/v1/songbook/*/allowed-songs").permitAll()
                     .requestMatchers(HttpMethod.GET, "/api/v1/songbook/*/queue").permitAll()
                     .requestMatchers(HttpMethod.GET, "/api/v1/songbook/*/session").permitAll()
                     .requestMatchers(HttpMethod.POST, "/api/v1/songbook/*/request").permitAll()
                     .requestMatchers(HttpMethod.GET, "/api/v1/songbook/search/**").permitAll()
                     // WebSocket handshake
                     .requestMatchers("/ws/**").permitAll()
+                    // Public form pages
+                    .requestMatchers(HttpMethod.GET, "/form", "/form/create", "/form/manage").permitAll()
+                    // Public: read form definition + submit (rate-limited in controller)
+                    .requestMatchers(HttpMethod.GET, "/api/v1/forms/*").permitAll()
+                    .requestMatchers(HttpMethod.POST, "/api/v1/forms/*/submit").permitAll()
                     // Admin APIs
                     .requestMatchers(HttpMethod.POST, "/api/v1/admin/invitations")
                         .hasAuthority("ROLE_SUPER_ADMIN")
@@ -67,7 +82,9 @@ class SecurityConfig(private val jwtAuthFilter: JwtAuthFilter) {
                     // Streamer-only songbook management APIs
                     .requestMatchers(HttpMethod.POST, "/api/v1/songbook/session/**")
                         .hasAuthority("ROLE_STREAMER")
-                    .requestMatchers(HttpMethod.POST, "/api/v1/songbook/queue/songs")
+                    .requestMatchers(HttpMethod.POST, "/api/v1/songbook/allowed-songs")
+                        .hasAuthority("ROLE_STREAMER")
+                    .requestMatchers(HttpMethod.DELETE, "/api/v1/songbook/allowed-songs/**")
                         .hasAuthority("ROLE_STREAMER")
                     .requestMatchers(HttpMethod.PATCH, "/api/v1/songbook/queue/songs/**")
                         .hasAuthority("ROLE_STREAMER")

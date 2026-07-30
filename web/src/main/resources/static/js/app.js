@@ -35,12 +35,21 @@ const Toast = (() => {
         const toast = document.createElement('div');
         toast.className = `toast toast-${type}`;
         toast.setAttribute('role', 'alert');
-        toast.innerHTML = `
-            <span class="toast-icon" aria-hidden="true">${ICONS[type] || ''}</span>
-            <span class="toast-body">${message}</span>
-            <button class="toast-close" aria-label="닫기">&times;</button>
-        `;
-        toast.querySelector('.toast-close').addEventListener('click', () => dismiss(toast));
+        const icon = document.createElement('span');
+        icon.className = 'toast-icon';
+        icon.setAttribute('aria-hidden', 'true');
+        icon.innerHTML = ICONS[type] || ''; // trusted hardcoded SVG constants
+        const body = document.createElement('span');
+        body.className = 'toast-body';
+        body.textContent = message;
+        const closeBtn = document.createElement('button');
+        closeBtn.className = 'toast-close';
+        closeBtn.setAttribute('aria-label', '닫기');
+        closeBtn.textContent = '×';
+        toast.appendChild(icon);
+        toast.appendChild(body);
+        toast.appendChild(closeBtn);
+        closeBtn.addEventListener('click', () => dismiss(toast));
         c.appendChild(toast);
         if (duration > 0) setTimeout(() => { if (toast.isConnected) dismiss(toast); }, duration);
         return toast;
@@ -83,7 +92,12 @@ function setButtonLoading(btn, loading, text = '처리 중...') {
     if (!btn) return;
     if (loading) {
         btn._savedHtml = btn.innerHTML;
-        btn.innerHTML = `<span class="btn-spinner" aria-hidden="true"></span>${text}`;
+        const spinner = document.createElement('span');
+        spinner.className = 'btn-spinner';
+        spinner.setAttribute('aria-hidden', 'true');
+        btn.innerHTML = '';
+        btn.appendChild(spinner);
+        btn.appendChild(document.createTextNode(text));
         btn.disabled = true;
     } else {
         if (btn._savedHtml != null) btn.innerHTML = btn._savedHtml;
@@ -95,7 +109,12 @@ function setButtonLoading(btn, loading, text = '처리 중...') {
 function showAlert(containerId, message, type = 'danger') {
     const el = document.getElementById(containerId);
     if (!el) return;
-    el.innerHTML = `<div class="alert alert-${type}" role="alert">${message}</div>`;
+    const div = document.createElement('div');
+    div.className = `alert alert-${type}`;
+    div.setAttribute('role', 'alert');
+    div.textContent = message;
+    el.innerHTML = '';
+    el.appendChild(div);
     el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
 function clearAlert(containerId) {
@@ -313,6 +332,7 @@ window.handleAuthSubmit = async function(e) {
             const data = await apiRequest('POST', '/api/v1/auth/login', { email, password });
             state.user = { userId: data.data.userId, role: data.data.role };
             localStorage.setItem('user', JSON.stringify(state.user));
+            if (data.data.chzzkChannelId) localStorage.setItem('chzzkId', data.data.chzzkChannelId);
             const isAdmin = state.user.role === 'ROLE_ADMIN' || state.user.role === 'ROLE_SUPER_ADMIN';
             window.location.href = isAdmin ? '/admin-dashboard' : '/';
         } catch (err) {

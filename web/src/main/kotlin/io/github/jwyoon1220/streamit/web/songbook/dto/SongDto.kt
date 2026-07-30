@@ -2,6 +2,7 @@ package io.github.jwyoon1220.streamit.web.songbook.dto
 
 data class SongDto(
     val id: String,
+    val allowedSongId: String?,
     val title: String,
     val artist: String?,
     val album: String?,

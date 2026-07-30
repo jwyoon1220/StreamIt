@@ -6,101 +6,38 @@
         <header th:replace="~{fragments/header :: header}"></header>
         <main class="main-content" style="padding-top:2rem;" th:attr="data-chzzk-id=${chzzkId}">
 
-            <!-- 상태 배너 -->
-            <div id="session-banner" style="text-align:center;margin-bottom:1.5rem;display:none;">
+            <div id="session-banner" style="text-align:center;margin-bottom:1.25rem;display:none;">
                 <span id="session-badge" style="
-                    display:inline-flex;align-items:center;gap:0.5rem;
-                    padding:0.4rem 1rem;border-radius:20px;font-size:0.85rem;font-weight:600;">
+                    display:inline-flex;align-items:center;
+                    padding:0.4rem 1.1rem;border-radius:20px;font-size:0.85rem;font-weight:600;">
                 </span>
             </div>
 
-            <div style="display:grid;grid-template-columns:1fr 380px;gap:1.5rem;max-width:1100px;margin:0 auto;" class="songbook-grid">
+            <div style="display:grid;grid-template-columns:1fr 300px;gap:1.5rem;max-width:1500px;margin:0 auto;" class="viewer-grid">
 
-                <!-- 큐 목록 -->
+                <!-- 허용 곡 목록 -->
                 <section>
-                    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1rem;">
-                        <h2 style="font-size:1.2rem;font-weight:700;">신청곡 목록</h2>
-                        <input type="search" id="queue-search" placeholder="제목 또는 신청자 검색..."
-                            style="padding:0.5rem 1rem;border-radius:10px;border:1px solid var(--border);
-                                   background:var(--bg-secondary);color:var(--text-primary);font-size:0.85rem;width:220px;">
+                    <h2 style="font-size:1.1rem;font-weight:700;margin-bottom:1rem;">신청 가능한 곡</h2>
+
+                    <div id="session-closed" style="display:none;text-align:center;padding:2.5rem;color:var(--text-muted);background:var(--bg-secondary);border-radius:16px;">
+                        현재 신청을 받고 있지 않습니다.
                     </div>
-                    <div id="queue-list" style="display:flex;flex-direction:column;gap:0.75rem;">
-                        <div id="queue-loading" style="text-align:center;padding:3rem;color:var(--text-muted);">
-                            불러오는 중...
-                        </div>
-                        <div id="queue-empty" style="display:none;text-align:center;padding:3rem;color:var(--text-muted);">
-                            아직 신청곡이 없습니다.
+
+                    <div id="allowed-songs-wrap">
+                        <div id="allowed-list" style="display:flex;flex-direction:column;gap:0.6rem;">
+                            <div id="allowed-loading" style="text-align:center;padding:2.5rem;color:var(--text-muted);">불러오는 중...</div>
+                            <div id="allowed-empty" style="display:none;text-align:center;padding:2.5rem;color:var(--text-muted);">등록된 곡이 없습니다.</div>
                         </div>
                     </div>
                 </section>
 
-                <!-- 신청 폼 -->
+                <!-- 신청 큐 -->
                 <aside>
-                    <div class="glass-card" style="padding:1.5rem;border-radius:16px;position:sticky;top:80px;">
-                        <h3 style="font-size:1rem;font-weight:700;margin-bottom:1rem;">신청곡 추가</h3>
-
-                        <div id="request-closed" style="display:none;text-align:center;padding:1rem;color:var(--text-muted);">
-                            현재 신청을 받고 있지 않습니다.
-                        </div>
-
-                        <div id="request-form-wrap">
-                            <!-- Spotify 검색 -->
-                            <div class="form-group" style="margin-bottom:0.75rem;">
-                                <label style="font-size:0.85rem;">곡 검색 (Spotify)</label>
-                                <div style="display:flex;gap:0.5rem;">
-                                    <input type="text" id="spotify-search-input" class="form-input"
-                                        placeholder="제목 또는 아티스트..."
-                                        style="flex:1;font-size:0.85rem;">
-                                    <button type="button" id="spotify-search-btn"
-                                        style="padding:0.5rem 0.75rem;border-radius:10px;
-                                               background:var(--primary);color:#fff;border:none;cursor:pointer;font-size:0.8rem;white-space:nowrap;">
-                                        검색
-                                    </button>
-                                </div>
-                            </div>
-
-                            <!-- Spotify 검색 결과 -->
-                            <div id="spotify-results" style="display:none;max-height:240px;overflow-y:auto;
-                                border:1px solid var(--border);border-radius:10px;margin-bottom:0.75rem;">
-                            </div>
-
-                            <!-- 선택된 곡 표시 -->
-                            <div id="selected-track" style="display:none;
-                                background:var(--bg-secondary);border-radius:10px;padding:0.75rem;
-                                margin-bottom:0.75rem;display:none;align-items:center;gap:0.75rem;">
-                                <img id="selected-cover" src="" alt="" width="40" height="40"
-                                    style="border-radius:6px;object-fit:cover;display:none;">
-                                <div>
-                                    <div id="selected-title" style="font-weight:600;font-size:0.9rem;"></div>
-                                    <div id="selected-artist" style="font-size:0.78rem;color:var(--text-muted);"></div>
-                                </div>
-                                <button type="button" id="clear-track-btn"
-                                    style="margin-left:auto;background:none;border:none;color:var(--text-muted);cursor:pointer;font-size:1.1rem;">✕</button>
-                            </div>
-
-                            <!-- 직접 입력 -->
-                            <div id="manual-input-section">
-                                <div class="form-group" style="margin-bottom:0.75rem;">
-                                    <label style="font-size:0.85rem;">곡 제목 <span style="color:var(--danger);">*</span></label>
-                                    <input type="text" id="req-title" class="form-input"
-                                        placeholder="곡 제목을 입력하세요" maxlength="200" style="font-size:0.85rem;">
-                                </div>
-                                <div class="form-group" style="margin-bottom:0.75rem;">
-                                    <label style="font-size:0.85rem;">아티스트 (선택)</label>
-                                    <input type="text" id="req-artist" class="form-input"
-                                        placeholder="아티스트명" maxlength="200" style="font-size:0.85rem;">
-                                </div>
-                            </div>
-
-                            <div class="form-group" style="margin-bottom:1rem;">
-                                <label style="font-size:0.85rem;">닉네임 <span style="color:var(--danger);">*</span></label>
-                                <input type="text" id="req-name" class="form-input"
-                                    placeholder="닉네임을 입력하세요" maxlength="100" style="font-size:0.85rem;">
-                            </div>
-
-                            <button type="button" id="submit-request-btn" class="form-submit-btn" style="font-size:0.9rem;">
-                                신청하기
-                            </button>
+                    <div class="glass-card" style="padding:1.25rem;border-radius:16px;position:sticky;top:80px;">
+                        <h3 style="font-size:1rem;font-weight:700;margin-bottom:1rem;">신청 큐</h3>
+                        <div id="queue-list" style="display:flex;flex-direction:column;gap:0.6rem;max-height:70vh;overflow-y:auto;">
+                            <div id="queue-loading" style="text-align:center;padding:2rem;color:var(--text-muted);font-size:0.85rem;">불러오는 중...</div>
+                            <div id="queue-empty" style="display:none;text-align:center;padding:2rem;color:var(--text-muted);font-size:0.85rem;">아직 신청곡이 없습니다.</div>
                         </div>
                     </div>
                 </aside>
@@ -111,7 +48,8 @@
     <script th:src="@{/js/viewer.js}"></script>
     <style>
     @media (max-width: 700px) {
-        .songbook-grid { grid-template-columns: 1fr !important; }
+        .viewer-grid { grid-template-columns: 1fr !important; }
+        .viewer-grid aside { order: -1; }
     }
     </style>
 </body>

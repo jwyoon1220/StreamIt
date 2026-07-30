@@ -74,6 +74,9 @@ HTML 화면 뷰는 `src/main/resources/templates/` 하위에 위치하며, `View
 | `/my` | `my.html` | 마이페이지 — 계정 정보, 스트리머 전환 |
 | `/songbook/manage` | `songbook/manage.html` | 스트리머 노래책 관리 |
 | `/songbook/{chzzkId}` | `songbook/viewer.html` | 시청자 노래책 공개 뷰어 |
+| `/form` | `form/submit.html` | 폼 응답 제출 (`?id={uuid}` 쿼리 필요) |
+| `/form/create` | `form/create.html` | 폼 생성 (로그인 계정 필요) |
+| `/form/manage` | `form/manage.html` | 내 폼 목록 관리 |
 
 공통 헤더/푸터는 `templates/fragments/header.html`, `templates/fragments/footer.html`.
 
@@ -193,6 +196,62 @@ ws://host/ws/songbook?chzzkId={chzzkId}
 
 ---
 
+### 폼 (`/api/v1/forms`)
+
+#### 공개 (인증 불필요)
+
+| 메서드 | 경로 | 설명 |
+|--------|------|------|
+| GET | `/{id}` | 폼 정의 조회 (필드 목록 포함) |
+| POST | `/{id}/submit` | 폼 응답 제출 (익명 가능, IP당 3회 burst, 1/sec 리필) |
+
+**FormSubmitRequest**:
+```json
+{
+  "nickname": "시청자닉네임 (선택)",
+  "email": "viewer@example.com (선택)",
+  "answers": [
+    { "fieldId": "uuid", "answer": "텍스트 답변" },
+    { "fieldId": "uuid", "answer": "[\"옵션A\",\"옵션B\"]" }
+  ]
+}
+```
+- MULTIPLE_CHOICE 답변은 `JSON.stringify(string[])` 형식
+- 이메일은 AES-256-GCM 암호화 + HMAC-SHA256 인덱스로 저장 — 원문 반환 불가
+
+#### 인증 필요 (ROLE_USER 이상)
+
+| 메서드 | 경로 | 설명 |
+|--------|------|------|
+| GET | `/` | 내 폼 목록 조회 (응답 수 포함) |
+| POST | `/` | 폼 생성 → 201 Created |
+| PUT | `/{id}` | 폼 수정 (소유자만) — 기존 필드 전체 교체 |
+| PATCH | `/{id}/status` | 마감/재개 토글 `{ "isClosed": true }` |
+| DELETE | `/{id}` | 폼 삭제 (소유자만) — 응답 cascade 삭제 |
+| GET | `/{id}/submissions` | 응답 목록 조회 (소유자만) |
+| GET | `/{id}/submissions/export` | 응답 CSV 다운로드 (소유자만, UTF-8 BOM) |
+
+**FormCreateRequest**:
+```json
+{
+  "title": "폼 제목",
+  "description": "설명 (선택)",
+  "license": "CC_BY_SA",
+  "collectNickname": true,
+  "collectEmail": false,
+  "fields": [
+    { "label": "좋아하는 장르", "type": "SINGLE_CHOICE", "required": true, "options": ["팝","록","재즈"] },
+    { "label": "기타 의견", "type": "LONG_TEXT", "required": false }
+  ]
+}
+```
+
+**CCL 라이선스 값**: `CC0`, `CC_BY`, `CC_BY_SA`, `CC_BY_NC`, `CC_BY_NC_SA`, `CC_BY_ND`, `CC_BY_NC_ND`
+
+**필드 타입**: `SHORT_TEXT`, `LONG_TEXT`, `SINGLE_CHOICE`, `MULTIPLE_CHOICE`
+
+---
+
 ### 관리자 (`/api/v1/admin`)
 
 | 메서드 | 경로 | 권한 | 설명 |
@@ -295,6 +354,15 @@ val count = row.getInt("failed_attempts")
 | 사용자 ID | 이메일 주소를 PK로 사용 (UUID 미사용) |
 | 노래 신청 Rate Limit | IP당 5회 burst, 초당 1회 리필 (`RateLimiter` — lock-free token bucket) |
 | CSP | `img-src 'self' data: https://i.scdn.co` (Spotify 앨범 커버 허용) |
+| HSTS | `max-age=31536000; includeSubDomains; preload` (1년) |
+| X-Frame-Options | `DENY` — 클릭재킹 방어 |
+| X-Content-Type-Options | `nosniff` — MIME 스니핑 방어 |
+| Referrer-Policy | `strict-origin-when-cross-origin` |
+| OTP 이메일 Rate Limit | IP당 `loginRateLimiter` 적용 (`otp-req:{ip}` 버킷) |
+| 폼 제출 Rate Limit | IP당 3회 burst, 1/sec 리필 |
+| CSV Injection 방어 | `=`, `+`, `-`, `@`, `%`, TAB 접두사 셀에 `'` 추가 |
+| XSS (Toast/Alert) | DOM API (`textContent`) 사용, `innerHTML`에 사용자 입력 금지 |
+| POST 최대 크기 | 1MB (`server.tomcat.max-http-form-post-size`) |
 
 자세한 API는 `core/README.md` 참고.
 

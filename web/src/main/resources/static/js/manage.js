@@ -1,9 +1,10 @@
 let sessionActive = false;
 let chzzkId = '';
 let queueData = [];
+let allowedSongs = [];
 
 const statusLabels = {
-    PENDING:  { text: '대기중',    color: '#6366f1', next: ['APPROVED','REJECTED'] },
+    PENDING:  { text: '대기중',    color: '#6366f1', next: ['PLAYING','REJECTED'] },
     APPROVED: { text: '승인됨',    color: '#10b981', next: ['PLAYING','REJECTED'] },
     PLAYING:  { text: '재생중 🎵', color: '#f59e0b', next: ['PLAYED'] },
     PLAYED:   { text: '완료',      color: '#6b7280', next: [] },
@@ -25,9 +26,11 @@ async function init() {
             location.origin + '/songbook/' + chzzkId + '</a>';
     }
 
-    await Promise.all([loadSessionStatus(), loadQueue()]);
+    await Promise.all([loadSessionStatus(), loadAllowedSongs(), loadQueue()]);
     if (chzzkId) connectWebSocket();
 }
+
+// ── Session ──────────────────────────────────────────────────────────────────
 
 async function loadSessionStatus() {
     if (!chzzkId) return;
@@ -71,6 +74,117 @@ document.getElementById('session-toggle-btn').addEventListener('click', async ()
     }
 });
 
+// ── Allowed Songs ─────────────────────────────────────────────────────────────
+
+async function loadAllowedSongs() {
+    if (!chzzkId) return;
+    try {
+        const res = await fetch('/api/v1/songbook/' + chzzkId + '/allowed-songs');
+        const d = await res.json();
+        allowedSongs = d.data || [];
+        renderAllowedSongs();
+    } catch (e) { console.error(e); }
+}
+
+function renderAllowedSongs() {
+    const list = document.getElementById('allowed-songs-list');
+    const empty = document.getElementById('allowed-songs-empty');
+    list.querySelectorAll('.allowed-manage-item').forEach(el => el.remove());
+
+    document.getElementById('allowed-count').textContent = allowedSongs.length + '곡';
+
+    if (allowedSongs.length === 0) { empty.style.display = 'block'; return; }
+    empty.style.display = 'none';
+
+    allowedSongs.forEach(song => {
+        const div = document.createElement('div');
+        div.className = 'glass-card allowed-manage-item';
+        div.style.cssText = 'padding:0.7rem 0.85rem;border-radius:10px;display:flex;align-items:center;gap:0.75rem;';
+
+        const cover = song.coverUrl
+            ? '<img src="' + escHtml(song.coverUrl) + '" alt="" width="40" height="40" style="border-radius:5px;object-fit:cover;flex-shrink:0;">'
+            : '<div style="width:40px;height:40px;border-radius:5px;background:var(--bg-secondary);flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:1.1rem;">🎵</div>';
+
+        div.innerHTML = cover +
+            '<div style="flex:1;min-width:0;">' +
+                '<div style="font-weight:600;font-size:0.85rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escHtml(song.title) + '</div>' +
+                '<div style="font-size:0.75rem;color:var(--text-muted);">' + escHtml(song.artist || '') + (song.album ? ' · ' + escHtml(song.album) : '') + '</div>' +
+            '</div>' +
+            '<button class="allowed-delete-btn" data-id="' + escHtml(song.id) + '" ' +
+                'style="padding:0.2rem 0.5rem;border-radius:6px;border:1px solid var(--border);background:none;color:#ef4444;cursor:pointer;font-size:0.75rem;flex-shrink:0;">✕ 제거</button>';
+
+        list.appendChild(div);
+    });
+}
+
+document.getElementById('allowed-songs-list').addEventListener('click', async e => {
+    const btn = e.target.closest('.allowed-delete-btn');
+    if (!btn) return;
+    if (!confirm('이 곡을 허용 목록에서 제거하시겠습니까?')) return;
+    const id = btn.dataset.id;
+    try {
+        await apiRequest('DELETE', '/api/v1/songbook/allowed-songs/' + id);
+        allowedSongs = allowedSongs.filter(s => s.id !== id);
+        renderAllowedSongs();
+        Toast.show('허용 목록에서 제거했습니다', 'success');
+    } catch (err) { Toast.show(err.message, 'danger'); }
+});
+
+document.getElementById('allowed-spotify-btn').addEventListener('click', searchAllowedSpotify);
+document.getElementById('allowed-spotify-input').addEventListener('keydown', e => {
+    if (e.key === 'Enter') searchAllowedSpotify();
+});
+
+async function searchAllowedSpotify() {
+    const q = document.getElementById('allowed-spotify-input').value.trim();
+    if (!q) return;
+    const btn = document.getElementById('allowed-spotify-btn');
+    btn.disabled = true; btn.textContent = '...';
+    try {
+        const res = await fetch('/api/v1/songbook/search/spotify?q=' + encodeURIComponent(q));
+        const d = await res.json();
+        renderAllowedSpotifyResults(d.data || []);
+    } catch (e) { Toast.show('검색 실패', 'danger'); }
+    finally { btn.disabled = false; btn.textContent = '검색'; }
+}
+
+function renderAllowedSpotifyResults(tracks) {
+    const container = document.getElementById('allowed-spotify-results');
+    container.innerHTML = '';
+    container.style.display = tracks.length ? 'block' : 'none';
+    tracks.forEach(track => {
+        const item = document.createElement('div');
+        item.style.cssText = 'display:flex;align-items:center;gap:0.65rem;padding:0.55rem 0.75rem;cursor:pointer;border-bottom:1px solid var(--border);';
+        item.innerHTML =
+            (track.coverUrl ? '<img src="' + escHtml(track.coverUrl) + '" alt="" width="34" height="34" style="border-radius:4px;flex-shrink:0;">' : '') +
+            '<div style="flex:1;min-width:0;">' +
+                '<div style="font-size:0.83rem;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escHtml(track.name) + '</div>' +
+                '<div style="font-size:0.73rem;color:var(--text-muted);">' + escHtml(track.artist) + ' · ' + escHtml(track.album) + '</div>' +
+            '</div>' +
+            '<button style="padding:0.2rem 0.55rem;border-radius:7px;background:var(--primary);color:#fff;border:none;cursor:pointer;font-size:0.73rem;flex-shrink:0;">추가</button>';
+        item.querySelector('button').addEventListener('click', async () => {
+            try {
+                const res = await apiRequest('POST', '/api/v1/songbook/allowed-songs', {
+                    id: track.id, name: track.name, artist: track.artist,
+                    album: track.album, externalUrl: track.externalUrl, coverUrl: track.coverUrl
+                });
+                if (res?.data) {
+                    allowedSongs.unshift(res.data);
+                    renderAllowedSongs();
+                    Toast.show('"' + track.name + '" 추가됨', 'success');
+                    container.style.display = 'none';
+                    document.getElementById('allowed-spotify-input').value = '';
+                }
+            } catch (err) { Toast.show(err.message, 'danger'); }
+        });
+        item.addEventListener('mouseenter', () => item.style.background = 'var(--bg-secondary)');
+        item.addEventListener('mouseleave', () => item.style.background = '');
+        container.appendChild(item);
+    });
+}
+
+// ── Queue ─────────────────────────────────────────────────────────────────────
+
 async function loadQueue() {
     try {
         const res = await apiRequest('GET', '/api/v1/songbook/queue');
@@ -97,14 +211,13 @@ function renderQueue() {
 
 function createManageCard(song, idx) {
     const st = statusLabels[song.status] || { text: song.status, color: '#6366f1', next: [] };
-    const sourceIcon = { WEB: '🌐', CHAT: '💬', DONATION: '💝' }[song.source] || '';
     const div = document.createElement('div');
     div.className = 'glass-card manage-item';
     div.dataset.id = song.id;
     div.style.cssText = 'padding:0.85rem 1rem;border-radius:12px;display:flex;align-items:center;gap:0.85rem;';
 
     const nextBtns = st.next.map(s => {
-        const labels = { APPROVED: '승인', PLAYING: '재생', PLAYED: '완료', REJECTED: '거절', PENDING: '대기' };
+        const labels = { PLAYING: '재생', PLAYED: '완료', REJECTED: '거절', PENDING: '대기' };
         return '<button class="status-btn" data-song="' + escHtml(song.id) + '" data-status="' + s + '" ' +
             'style="padding:0.25rem 0.6rem;border-radius:8px;border:1px solid var(--border);' +
             'background:none;color:var(--text-primary);cursor:pointer;font-size:0.75rem;">' +
@@ -119,7 +232,6 @@ function createManageCard(song, idx) {
         '<div style="flex:1;min-width:0;">' +
             '<div style="font-weight:600;font-size:0.9rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escHtml(song.title) + '</div>' +
             '<div style="font-size:0.78rem;color:var(--text-muted);">' + escHtml(song.artist || '') + (song.album ? ' · ' + escHtml(song.album) : '') + '</div>' +
-            '<div style="font-size:0.75rem;color:var(--text-muted);margin-top:0.15rem;">' + sourceIcon + ' ' + escHtml(song.requestedBy) + '</div>' +
             (song.memo ? '<div style="font-size:0.75rem;color:var(--primary);margin-top:0.15rem;">📝 ' + escHtml(song.memo) + '</div>' : '') +
         '</div>' +
         '<div style="display:flex;flex-direction:column;align-items:flex-end;gap:0.4rem;flex-shrink:0;">' +
@@ -189,49 +301,7 @@ document.getElementById('manage-queue-list').addEventListener('click', async e =
     }
 });
 
-document.getElementById('manage-spotify-btn').addEventListener('click', async () => {
-    const q = document.getElementById('manage-spotify-input').value.trim();
-    if (!q) return;
-    try {
-        const res = await fetch('/api/v1/songbook/search/spotify?q=' + encodeURIComponent(q));
-        const d = await res.json();
-        renderManageSpotifyResults(d.data || []);
-    } catch (err) { Toast.show('검색 실패', 'danger'); }
-});
-
-document.getElementById('manage-spotify-input').addEventListener('keydown', e => {
-    if (e.key === 'Enter') document.getElementById('manage-spotify-btn').click();
-});
-
-function renderManageSpotifyResults(tracks) {
-    const container = document.getElementById('manage-spotify-results');
-    container.innerHTML = '';
-    container.style.display = tracks.length ? 'block' : 'none';
-    tracks.forEach(track => {
-        const item = document.createElement('div');
-        item.style.cssText = 'display:flex;align-items:center;gap:0.75rem;padding:0.6rem 0.75rem;cursor:pointer;border-bottom:1px solid var(--border);';
-        item.innerHTML =
-            (track.coverUrl ? '<img src="' + escHtml(track.coverUrl) + '" alt="" width="36" height="36" style="border-radius:4px;flex-shrink:0;">' : '') +
-            '<div style="flex:1;min-width:0;">' +
-                '<div style="font-size:0.85rem;font-weight:600;">' + escHtml(track.name) + '</div>' +
-                '<div style="font-size:0.75rem;color:var(--text-muted);">' + escHtml(track.artist) + ' · ' + escHtml(track.album) + '</div>' +
-            '</div>' +
-            '<button style="padding:0.25rem 0.6rem;border-radius:8px;background:var(--primary);color:#fff;border:none;cursor:pointer;font-size:0.75rem;flex-shrink:0;">추가</button>';
-        item.querySelector('button').addEventListener('click', async () => {
-            try {
-                await apiRequest('POST', '/api/v1/songbook/queue/songs', {
-                    title: track.name, artist: track.artist, album: track.album,
-                    spotifyId: track.id, spotifyUrl: track.externalUrl, coverUrl: track.coverUrl
-                });
-                Toast.show('"' + track.name + '" 추가됨', 'success');
-                loadQueue();
-            } catch (err) { Toast.show(err.message, 'danger'); }
-        });
-        item.addEventListener('mouseenter', () => item.style.background = 'var(--bg-secondary)');
-        item.addEventListener('mouseleave', () => item.style.background = '');
-        container.appendChild(item);
-    });
-}
+// ── WebSocket ─────────────────────────────────────────────────────────────────
 
 function connectWebSocket() {
     const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';

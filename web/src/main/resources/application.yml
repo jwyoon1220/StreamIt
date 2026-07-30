@@ -1,5 +1,7 @@
 server:
   port: 8082
+  tomcat:
+    max-http-form-post-size: 1MB
 
 spring:
   application:
@@ -28,8 +30,8 @@ jwt:
   refresh-expiration-ms: 604800000   # 7 days
 
 crypto:
-  data-encryption-key: ${DATA_ENCRYPTION_KEY:AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=}
-  email-hmac-key: ${EMAIL_HMAC_KEY:development-email-hmac-key-must-be-long-enough-32-chars-minimum}
+  data-encryption-key: ${DATA_ENCRYPTION_KEY:}
+  email-hmac-key: ${EMAIL_HMAC_KEY:}
 
 ipc:
   socket-path: /tmp/streamit-db.sock
@@ -39,7 +41,7 @@ audit:
 
 admin:
   root-email: ${ROOT_ADMIN_EMAIL:me@parin.asia}
-  root-password: ${ROOT_ADMIN_PASSWORD_HASH:!cjsqnrk82}
+  root-password: ${ROOT_ADMIN_PASSWORD_HASH:$2a$12$Pr.Q1Rxig2.pwsvv/9r6e.wBtCAdVg2srQbMTRqy4zRPZu/bbMEa6}
 
 spotify:
   client-id: ${SPOTIFY_CLIENT_ID:a5fc0a5a4c5d494aa9c41af0ee6da5f1}

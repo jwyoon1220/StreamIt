@@ -6,5 +6,6 @@ data class TokenResponse(
     val tokenType: String = "Bearer",
     val expiresIn: Long,
     val userId: String,
-    val role: String
+    val role: String,
+    val chzzkChannelId: String? = null
 )

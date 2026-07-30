@@ -3,6 +3,7 @@ package io.github.jwyoon1220.streamit.web.common
 import org.springframework.stereotype.Controller
 import org.springframework.ui.Model
 import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.RequestParam
 
 @Controller
 class ViewController {
@@ -58,6 +59,25 @@ class ViewController {
     fun songbookViewer(@org.springframework.web.bind.annotation.PathVariable chzzkId: String, model: Model): String {
         model.addAttribute("chzzkId", chzzkId)
         return "songbook/viewer"
+    }
+
+    @GetMapping("/form")
+    fun formSubmit(@RequestParam(required = false) id: String?, model: Model): String {
+        model.addAttribute("activeNav", "form")
+        model.addAttribute("formId", id ?: "")
+        return "form/submit"
+    }
+
+    @GetMapping("/form/create")
+    fun formCreate(model: Model): String {
+        model.addAttribute("activeNav", "form")
+        return "form/create"
+    }
+
+    @GetMapping("/form/manage")
+    fun formManage(model: Model): String {
+        model.addAttribute("activeNav", "form")
+        return "form/manage"
     }
 
     @GetMapping("/security")

@@ -4,5 +4,6 @@ data class SessionInfo(
     val userId: String,
     val role: String,
     val tokenType: String = "Bearer",
-    val expiresIn: Long
+    val expiresIn: Long,
+    val chzzkChannelId: String? = null
 )

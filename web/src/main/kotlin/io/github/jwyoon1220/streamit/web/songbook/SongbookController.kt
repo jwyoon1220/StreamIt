@@ -5,7 +5,7 @@ import io.github.jwyoon1220.streamit.web.common.ApiResponse
 import io.github.jwyoon1220.streamit.web.common.AppException
 import io.github.jwyoon1220.streamit.web.common.extractClientIp
 import io.github.jwyoon1220.streamit.web.security.StreamItUserDetails
-import io.github.jwyoon1220.streamit.web.songbook.dto.ManualSongAddDto
+import io.github.jwyoon1220.streamit.web.songbook.dto.AllowedSongDto
 import io.github.jwyoon1220.streamit.web.songbook.dto.SessionStatusDto
 import io.github.jwyoon1220.streamit.web.songbook.dto.SongDto
 import io.github.jwyoon1220.streamit.web.songbook.dto.SongRequestDto
@@ -34,6 +34,10 @@ class SongbookController(
 ) {
 
     // ── Public ───────────────────────────────────────────────────────────────
+
+    @GetMapping("/{chzzkId}/allowed-songs")
+    fun getAllowedSongs(@PathVariable chzzkId: String): ResponseEntity<ApiResponse<List<AllowedSongDto>>> =
+        ResponseEntity.ok(ApiResponse.ok(songbookService.listAllowedSongs(chzzkId)))
 
     @GetMapping("/{chzzkId}/queue")
     fun getQueue(@PathVariable chzzkId: String): ResponseEntity<ApiResponse<List<SongDto>>> =
@@ -81,6 +85,26 @@ class SongbookController(
         return ResponseEntity.ok(ApiResponse.ok())
     }
 
+    // ── Streamer: allowed songs management ───────────────────────────────────
+
+    @PostMapping("/allowed-songs")
+    fun addAllowedSong(
+        @RequestBody track: SpotifyTrackDto,
+        @AuthenticationPrincipal principal: StreamItUserDetails
+    ): ResponseEntity<ApiResponse<AllowedSongDto>> {
+        val song = songbookService.addAllowedSong(principal.userId, track)
+        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.ok(song))
+    }
+
+    @DeleteMapping("/allowed-songs/{allowedSongId}")
+    fun deleteAllowedSong(
+        @PathVariable allowedSongId: String,
+        @AuthenticationPrincipal principal: StreamItUserDetails
+    ): ResponseEntity<ApiResponse<Unit>> {
+        songbookService.deleteAllowedSong(principal.userId, allowedSongId)
+        return ResponseEntity.ok(ApiResponse.ok())
+    }
+
     // ── Streamer queue management ────────────────────────────────────────────
 
     @GetMapping("/queue")
@@ -88,15 +112,6 @@ class SongbookController(
         @AuthenticationPrincipal principal: StreamItUserDetails
     ): ResponseEntity<ApiResponse<List<SongDto>>> =
         ResponseEntity.ok(ApiResponse.ok(songbookService.getOwnQueue(principal.userId)))
-
-    @PostMapping("/queue/songs")
-    fun addManually(
-        @RequestBody @Valid dto: ManualSongAddDto,
-        @AuthenticationPrincipal principal: StreamItUserDetails
-    ): ResponseEntity<ApiResponse<SongDto>> {
-        val song = songbookService.addManually(principal.userId, dto)
-        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.ok(song))
-    }
 
     @PatchMapping("/queue/songs/{songId}/status")
     fun updateStatus(
@@ -138,5 +153,4 @@ class SongbookController(
         songbookService.deleteSong(songId, principal.userId)
         return ResponseEntity.ok(ApiResponse.ok())
     }
-
 }

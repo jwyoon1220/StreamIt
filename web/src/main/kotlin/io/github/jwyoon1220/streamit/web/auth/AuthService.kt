@@ -153,6 +153,7 @@ class AuthService(
         val status = row.getString("status")
         val failedAttempts = row.getInt("failed_attempts")
         val lockedUntil = row.getStringOrNull("locked_until")
+        val chzzkChannelId = row.getStringOrNull("chzzk_channel_id")
 
         // Check lock
         if (status == "LOCKED") {
@@ -191,7 +192,7 @@ class AuthService(
         tokenStore.put(tokenHash, userId, UUID.randomUUID().toString(), refreshExpirationMs, clientIp, userAgent)
 
         auditService.log("LOGIN_SUCCESS", userId = userId, ip = clientIp, userAgent = userAgent)
-        return TokenResponse(accessToken, refreshToken, expiresIn = accessExpirationMs / 1000, userId = userId, role = role)
+        return TokenResponse(accessToken, refreshToken, expiresIn = accessExpirationMs / 1000, userId = userId, role = role, chzzkChannelId = chzzkChannelId)
     }
 
     fun refresh(request: RefreshRequest, clientIp: String?, userAgent: String?): TokenResponse {

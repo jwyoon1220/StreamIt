@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/header :: head('어드민 대시보드')}"></head>
+<head th:replace="~{fragments/header :: head('관리자 대시보드')}"></head>
 <body>
     <div id="app">
         <header th:replace="~{fragments/header :: header}"></header>
@@ -8,11 +8,11 @@
             <div style="max-width: 1000px; margin: 0 auto;">
                 <div class="glass-card" style="margin-bottom: 2rem; display: flex; justify-content: space-between; align-items: center;">
                     <div>
-                        <h1 style="font-size: 1.8rem; font-weight: 800; margin-bottom: 0.3rem;">어드민 통합 관제 대시보드</h1>
+                        <h1 style="font-size: 1.8rem; font-weight: 800; margin-bottom: 0.3rem;">관리자 통합 관제 대시보드</h1>
                         <p style="color: var(--text-muted); font-size: 0.85rem;">시스템 사용자 승인, 보안 감사 로그 통제 및 침해사고 비상 통지 패널</p>
                     </div>
                     <div>
-                        <a href="/admin-invitations" class="btn btn-primary" style="font-size: 0.85rem;">+ 신규 어드민 초대</a>
+                        <a href="/admin-invitations" class="btn btn-primary" style="font-size: 0.85rem;">+ 신규 관리자 초대</a>
                     </div>
                 </div>
                 

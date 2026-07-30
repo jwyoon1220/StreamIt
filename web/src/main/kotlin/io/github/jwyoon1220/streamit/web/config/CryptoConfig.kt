@@ -54,5 +54,8 @@ class CryptoConfig {
     // 5 burst song requests per IP, refills 1/sec (prevents rapid spam)
     @Bean fun requestRateLimiter(): RateLimiter = RateLimiter(maxTokens = 5, refillRatePerSecond = 1)
 
+    // 3 burst form submissions per IP, refills 1/sec
+    @Bean fun formSubmitRateLimiter(): RateLimiter = RateLimiter(maxTokens = 3, refillRatePerSecond = 1)
+
     @Bean fun ipBlocklist(): IpBlocklist = IpBlocklist()
 }

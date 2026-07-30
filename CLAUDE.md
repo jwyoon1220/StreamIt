@@ -7,10 +7,17 @@
 **핵심 설계 지침:**
 - **성능은 우선 고려사항, 보안은 최우선 고려사항**입니다. 군사 수준의 보안을 지향하도록 설계 및 구현합니다.
 
-계획된 기능:
-- 노래책 (방송 중 신청곡 관리)
-- 커미션 연결 (스트리머 ↔ 의뢰자 매칭)
-- 추후 기능 확장 예정
+** 사용자가 서버에 배포 요청시 **
+- "C:\Users\me\OneDrive\문서\ssh\ssh.key"를 이용해 ubuntu@129.225.192.5 연결할것
+
+** 서버 서비스 로그 확인 명령 **
+```bash
+sudo journalctl -u streamit-web.service -f
+sudo journalctl -u streamit-db.service -f
+```
+
+** 작업 시작 전 규칙: **
+- root/session.md를 읽고 전 작업을 파악하기
 
 Multi-module Gradle project (Kotlin 2.3.21, Java 21).
 

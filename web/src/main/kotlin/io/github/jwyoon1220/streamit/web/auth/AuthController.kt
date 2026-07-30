@@ -32,8 +32,12 @@ class AuthController(
 ) {
     @PostMapping("/verify-email/request")
     fun requestVerification(
-        @RequestBody @Valid request: EmailVerificationRequest
+        @RequestBody @Valid request: EmailVerificationRequest,
+        httpRequest: HttpServletRequest
     ): ResponseEntity<ApiResponse<Unit>> {
+        val clientIp = extractClientIp(httpRequest)
+        if (!loginRateLimiter.tryAcquire("otp-req:$clientIp"))
+            throw AppException.TooManyRequests()
         authService.requestEmailVerification(request.email)
         return ResponseEntity.ok(ApiResponse.ok())
     }
@@ -66,7 +70,7 @@ class AuthController(
         httpResponse.addHeader("Set-Cookie", "accessToken=${tokenResponse.accessToken}; Path=/; Max-Age=900; HttpOnly; Secure; SameSite=Strict")
         httpResponse.addHeader("Set-Cookie", "refreshToken=${tokenResponse.refreshToken}; Path=/; Max-Age=604800; HttpOnly; Secure; SameSite=Strict")
 
-        return ResponseEntity.ok(ApiResponse.ok(SessionInfo(tokenResponse.userId, tokenResponse.role, expiresIn = tokenResponse.expiresIn)))
+        return ResponseEntity.ok(ApiResponse.ok(SessionInfo(tokenResponse.userId, tokenResponse.role, expiresIn = tokenResponse.expiresIn, chzzkChannelId = tokenResponse.chzzkChannelId)))
     }
 
     @PostMapping("/refresh")

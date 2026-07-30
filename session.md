@@ -355,8 +355,8 @@
 - `web/src/main/kotlin/io/github/jwyoon1220/streamit/web/auth/AuthService.kt`: 일반 회원가입 시 UUID 대신 이메일을 `userId`로 지정.
 - `web/src/main/kotlin/io/github/jwyoon1220/streamit/web/admin/AdminController.kt`: `GET /api/v1/admin/users/pending` 엔드포인트 추가 (Internal Server Error 오류 해결).
 - `web/src/main/kotlin/io/github/jwyoon1220/streamit/web/config/SecurityConfig.kt`: `GET /api/v1/admin/users/pending` 경로에 대한 인가 규칙 추가.
-- `web/src/main/kotlin/io/github/jwyoon1220/streamit/web/admin/AdminSeeder.kt`: 기본 루트 어드민 이메일을 `me@parin.asia`, 비밀번호를 `!cjsqnrk82`로 변경하고 ID를 이메일 주소로 지정.
-- `web/src/main/resources/application.yml` & `app.js`: 루트 어드민 기본 계정 정보(`me@parin.asia` / `!cjsqnrk82`) 반영.
+- `web/src/main/kotlin/io/github/jwyoon1220/streamit/web/admin/AdminSeeder.kt`: 기본 루트 어드민 이메일을 `me@parin.asia`로 변경하고 ID를 이메일 주소로 지정.
+- `web/src/main/resources/application.yml` & `app.js`: 루트 어드민 기본 계정 이메일(`me@parin.asia`) 반영.
 
 ### Notes
 - UUID 기반의 인쇄 불가성 난수 ID 식별자를 사용자가 직관적으로 인식할 수 있는 이메일 주소 기반 식별자로 전환함.
@@ -412,7 +412,7 @@
 **`web/admin/AdminSeeder.kt`**
 - `CountSuperAdmins → skip` 방식이 아님. 기동마다 `DeleteSuperAdmins` 후 재생성. (AES 키 교체 시 암호화 불일치 방지 목적)
 - `ROOT_ADMIN_PASSWORD_HASH` 값이 `$2a$`/`$2b$` 접두사이면 BCrypt 해시로 직접 사용, 아니면 평문으로 간주하여 `PasswordHasher.hash()` 적용.
-- 기본값: `ROOT_ADMIN_EMAIL=me@parin.asia`, `ROOT_ADMIN_PASSWORD_HASH=!cjsqnrk82`.
+- 기본값: `ROOT_ADMIN_EMAIL=me@parin.asia`, `ROOT_ADMIN_PASSWORD_HASH` — BCrypt 해시 또는 평문 설정 가능.
 - userId = 이메일 주소 (UUID 사용 안 함).
 
 **`web/auth/AuthService.kt`**
@@ -598,3 +598,129 @@
 - 스트리머 전환 후 역할 변경을 즉시 반영하기 위해 기존 토큰 전량 파기 후 새 토큰 발급.
 - chzzk_channel_id는 공개 정보(Chzzk URL의 일부)이므로 평문 저장. 전체 URL은 암호화 유지.
 - 환경 변수 SPOTIFY_CLIENT_ID, SPOTIFY_CLIENT_SECRET 미설정 시 Spotify 검색은 빈 목록 반환 (graceful degradation).
+
+---
+
+## 2026-07-30 — JWT 영속 키 설정 및 스트리머 전환 버그 수정
+
+### Changed
+- `/etc/streamit/jwt.yml` (서버 신규): RSA-2048 PKCS#8 개인키 + X.509 공개키를 YAML 블록 스칼라로 저장. 서버 재시작 시에도 기존 토큰이 유효하게 유지됨.
+- `/etc/systemd/system/streamit-web.service` (서버): ExecStart에 `--spring.config.import=file:/etc/streamit/jwt.yml` 추가. 영속 JWT 키 로딩.
+- `db/src/main/resources/ops.json`: `FindUserByEmailHash` SQL에 `chzzk_channel_id` 컬럼 추가 — 로그인 응답에 치지직 ID 포함을 위해.
+- `web/src/main/kotlin/.../auth/dto/TokenResponse.kt`: `chzzkChannelId: String?` 필드 추가.
+- `web/src/main/kotlin/.../auth/dto/SessionInfo.kt`: `chzzkChannelId: String?` 필드 추가.
+- `web/src/main/kotlin/.../auth/AuthService.kt`: `login()`에서 DB 행의 `chzzk_channel_id`를 추출해 `TokenResponse`에 포함.
+- `web/src/main/kotlin/.../auth/AuthController.kt`: 로그인 응답 `SessionInfo`에 `chzzkChannelId` 전달.
+- `web/src/main/resources/static/js/app.js`: 로그인 성공 시 `data.chzzkChannelId`가 존재하면 `localStorage.setItem('chzzkId', ...)` 저장.
+
+### Notes
+- **근본 원인**: `JWT_PRIVATE_KEY_PEM / JWT_PUBLIC_KEY_PEM not set — generating ephemeral RSA-2048 key pair` 경고 메시지 그대로, 서버 재시작마다 새 RSA 키를 생성해 기존 토큰 전부 무효화됨. 스트리머 전환 API 호출 시 401 → refresh 실패 → logout() → 홈 리다이렉트 → 사용자는 "안 된다"고 인식.
+- 영속 키 경로: `/etc/streamit/jwt_private.pem`, `/etc/streamit/jwt_public.pem` (원본), `/etc/streamit/jwt.yml` (Spring 설정 파일). 권한 600/644.
+- 키 생성 명령: `openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048` → PKCS#8 포맷. `RsaJwtProvider.fromPem()`이 PKCS#8 + X.509 포맷을 기대함.
+- 로그인 후 `chzzkId`가 localStorage에 없어 `/songbook/manage` 뷰어 링크·WebSocket이 동작하지 않던 문제도 함께 수정. 이제 로그인 응답에서 chzzk_channel_id를 받아 저장.
+- 이번 재시작으로 기존 토큰이 다시 만료되므로 사용자는 한 번 더 로그인 필요. 이후 재시작 시에는 토큰 유효성 유지.
+
+---
+
+## 2026-07-30 — 노래책 허용 곡 시스템으로 재설계
+
+### Changed
+- `db/src/main/resources/ops.json`:
+  - `schemas`에 `allowed_songs` 테이블 및 인덱스 추가
+  - `migrations`에 `ALTER TABLE songs ADD COLUMN allowed_song_id TEXT` 추가
+  - 신규 operations: `CreateAllowedSong`, `ListAllowedSongs`, `GetAllowedSongById`, `DeleteAllowedSong`, `FindActiveSongByAllowedSongId`
+  - `AddSongToQueue`, `ListSongQueue`, `ListActiveSongQueue`, `GetSongById` SQL에 `allowed_song_id` 컬럼 추가
+- `web/src/main/kotlin/.../songbook/dto/AllowedSongDto.kt` (신규): 허용 곡 DTO
+- `web/src/main/kotlin/.../songbook/dto/SongDto.kt`: `allowedSongId: String?` 필드 추가
+- `web/src/main/kotlin/.../songbook/dto/SongRequestDto.kt`: 자유 입력(name, title, artist) → `allowedSongId: String` 단일 필드로 변경
+- `web/src/main/kotlin/.../songbook/SongbookService.kt`: `addAllowedSong()`, `deleteAllowedSong()`, `listAllowedSongs()` 추가. `requestSong()` — allowed_songs에서 곡 정보 복사, 중복 신청 방지. `addManually()` 제거.
+- `web/src/main/kotlin/.../songbook/SongbookController.kt`: `GET /{chzzkId}/allowed-songs`, `POST /allowed-songs`, `DELETE /allowed-songs/{id}` 추가. `POST /queue/songs` 제거.
+- `web/src/main/kotlin/.../config/SecurityConfig.kt`: `GET /api/v1/songbook/*/allowed-songs` → permitAll, `POST/DELETE /api/v1/songbook/allowed-songs/**` → ROLE_STREAMER
+- `web/src/main/resources/templates/songbook/viewer.html`: 레이아웃 재설계 — 왼쪽: 신청 가능 목록, 오른쪽: 신청 큐. Spotify 검색 폼/직접 입력 폼 제거.
+- `web/src/main/resources/static/js/viewer.js`: 완전 재작성 — 허용 곡 목록 렌더링, 클릭 즉시 신청, 이미 신청된 곡 비활성화, WS 업데이트
+- `web/src/main/resources/templates/songbook/manage.html`: 레이아웃 재설계 — 허용 곡 관리 섹션(위) + 신청 큐 관리 섹션(아래). 수동 큐 추가 UI 제거.
+- `web/src/main/resources/static/js/manage.js`: 허용 곡 Spotify 검색/추가/삭제 로직 추가, 수동 큐 추가 제거
+
+### Notes
+- 신청 방식: 뷰어는 스트리머가 등록한 허용 곡 목록에서 클릭만으로 즉시 신청. 이름 입력 없음. 신청자 = "시청자".
+- 중복 신청 방지: `FindActiveSongByAllowedSongId` — 같은 `allowed_song_id`가 status PLAYED/REJECTED 아닌 상태로 큐에 있으면 409 Conflict.
+- IP-based rate limit은 기존 `requestRateLimiter` 재사용 (분당 5회).
+- 허용 곡 추가/삭제 시 `ALLOWED_SONGS_UPDATED` WS 이벤트 브로드캐스트 → 뷰어 페이지 실시간 목록 갱신.
+- 채팅 신청(`requestFromChat`)은 `allowedSongId = null`로 큐에 직접 삽입 (허용 목록 검증 생략).
+
+---
+
+## 2026-07-30 — 뷰어 허용 곡 목록 카드형 레이아웃 전환
+
+### Changed
+- `web/src/main/resources/static/js/viewer.js`:
+  - `renderAllowedSongs()`: 그리드 컬럼 `minmax(155px,1fr)`로 조정, `align-items:start` 추가.
+  - `createAllowedCard()`: 가로형(flex-row) → 세로형(flex-column) 카드로 재설계. 커버 이미지 100% 너비 × 150px 고정 높이, 아래에 제목(2줄 clamp) · 아티스트 · 앨범 표기, 최하단에 전체 너비 신청 버튼.
+
+### Notes
+- 커버 없는 곡은 150px 높이 배경 + 🎵 이모지 placeholder로 표시.
+- `updateAllowedSongsState()` 로직은 `.request-btn` 쿼리 그대로 유지 — 레이아웃 변경에 영향 없음.
+
+---
+
+## 2026-07-30 — Form(폼) 기능 구현
+
+### Changed
+- `db/src/main/resources/ops.json`: `schemas`에 `forms`, `form_fields`, `form_submissions`, `form_submission_answers` 4개 테이블 및 인덱스 8개 추가. `operations`에 `CreateForm`, `GetFormById`, `ListFormsByCreator`, `UpdateForm`, `CloseForm`, `DeleteForm`, `CreateFormField`, `ListFormFields`, `DeleteFormFieldsByFormId`, `CreateFormSubmission`, `CreateFormSubmissionAnswer`, `ListFormSubmissions`, `ListSubmissionAnswers`, `CountFormSubmissions`, `DeleteFormSubmissionsByFormId`, `DeleteFormAnswersByFormId` 총 16개 op 추가.
+- `web/config/CryptoConfig.kt`: `formSubmitRateLimiter` Bean 추가 (maxTokens=3, refillRatePerSecond=1).
+- `web/form/dto/` (신규): `FormFieldRequest`, `FormCreateRequest`, `FormFieldDto`, `FormDto`, `FormDetailDto`, `FormSubmitRequest`, `FormSubmissionDto` 7개 DTO.
+- `web/form/FormService.kt` (신규): 폼 CRUD, 필드 교체, 제출 처리, 소유자 검증, 이메일 AES-GCM 암호화, 답변 유효성 검증.
+- `web/form/FormController.kt` (신규): `GET /api/v1/forms/{id}`, `POST /api/v1/forms/{id}/submit` (공개), `GET/POST /api/v1/forms`, `PUT/PATCH/DELETE /api/v1/forms/{id}`, `GET /api/v1/forms/{id}/submissions`.
+- `web/config/SecurityConfig.kt`: `/form`, `/form/create`, `/form/manage` 페이지 + `GET /api/v1/forms/*` + `POST /api/v1/forms/*/submit` permitAll 추가.
+- `web/common/ViewController.kt`: `/form`, `/form/create`, `/form/manage` 라우트 추가.
+- `web/templates/form/submit.html` (신규): 공개 폼 제출 페이지.
+- `web/templates/form/create.html` (신규): 폼 생성 페이지 (로그인 필요).
+- `web/templates/form/manage.html` (신규): 내 폼 목록/제출 내역 관리.
+- `web/templates/fragments/header.html`: 인증된 사용자에게 "폼" 네비 링크 추가.
+- `web/static/js/form-submit.js` (신규): 폼 렌더링, 필드 타입별 입력 생성, 익명 제출.
+- `web/static/js/form-create.js` (신규): 필드 동적 추가/삭제, 폼 생성, 공유 링크 패널.
+- `web/static/js/form-manage.js` (신규): 폼 목록, 개방/마감 토글, 삭제, 제출 내역 뷰.
+
+### Notes
+- 개인정보 비강제 설계: `collect_nickname`, `collect_email` 모두 폼 수준에서 제어하며, 활성화 시에도 응답자가 선택적으로 제공. 이메일은 반드시 AES-GCM 암호화 저장.
+- CCL 7종: CC0, CC_BY, CC_BY_SA, CC_BY_NC, CC_BY_NC_SA, CC_BY_ND, CC_BY_NC_ND.
+- 폼 생성은 ROLE_USER 포함 로그인 계정이면 누구나 가능. 제출은 비로그인(익명) 포함.
+- 삭제 cascade 순서: answers → submissions → fields → form (ops.json 레벨에서 SubQuery 사용).
+- 답변 JSON 직렬화: MULTIPLE_CHOICE는 `JSON.stringify([...])` 형태로 저장, 조회 시 파싱.
+- URL: `/form?id={uuid}` 제출, `/form/create` 생성, `/form/manage` 관리.
+
+## 2026-07-30 — 보안 점검 및 군사 수준 취약점 수정
+
+### Changed
+- `web/src/main/kotlin/.../web/form/FormService.kt`: CSV injection 방어 — `=`, `+`, `-`, `@`, `%`, TAB으로 시작하는 셀에 `'` 접두사 추가
+- `web/src/main/kotlin/.../web/config/SecurityConfig.kt`: HSTS (1년, includeSubDomains, preload), `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, Referrer-Policy: strict-origin-when-cross-origin 헤더 추가
+- `web/src/main/resources/static/js/app.js`: Toast.show(), showAlert(), setButtonLoading()에서 `innerHTML` 대신 DOM API (`textContent`, `createElement`) 사용 — XSS 방어
+- `web/src/main/kotlin/.../web/auth/AuthController.kt`: `/verify-email/request` 엔드포인트에 `loginRateLimiter` 적용 (IP당 rate limit, OTP 이메일 스팸 방어)
+- `web/src/main/resources/application.yml`: `server.tomcat.max-http-form-post-size: 1MB` 추가 (대용량 페이로드 공격 방어). 하드코딩된 취약 기본 암호화 키 (`DATA_ENCRYPTION_KEY`, `EMAIL_HMAC_KEY`) 제거 — 미설정 시 ephemeral key 경고 발생
+
+### Notes
+- `ICONS[type]`은 소스 코드 내 하드코딩 SVG 상수이므로 `innerHTML`로 설정하는 것은 안전하다. message, text 파라미터만 textContent로 처리.
+- 기존 `crypto.data-encryption-key` 기본값(`AAECAwQF...`)은 소스 코드에 공개된 상태여서 공격자가 알 수 있는 위험한 키. 제거 후 env var 미설정 시 ephemeral key 생성 (CryptoConfig.kt 기존 로직).
+- `/verify-email/request` rate limit key prefix를 `"otp-req:$ip"`로 분리하여 로그인 시도와 버킷이 독립적으로 동작.
+- Spring AntMatcher `/*`는 단일 경로 세그먼트만 매칭 — `/api/v1/forms/*`는 `/api/v1/forms/{id}/submissions`를 포함하지 않으므로 export 엔드포인트는 `anyRequest().authenticated()` 보호 유지.
+
+## 2026-07-30 — 관리자 페이지 텍스트 정리 및 초기 비밀번호 제거
+
+### Changed
+- `templates/admin-login.html`: "어드민" → "관리자" 전체 교체, 초기 계정 안내 블록(이메일·비밀번호 평문 노출) 삭제, 입력 필드 `value` 기본값 제거
+- `templates/admin-dashboard.html`: "어드민 대시보드" → "관리자 대시보드", "어드민 통합 관제 대시보드" → "관리자 통합 관제 대시보드", "신규 어드민 초대" → "신규 관리자 초대"
+- `templates/login.html`: "어드민 계정으로 로그인하시겠습니까?" → "관리자 계정으로 로그인하시겠습니까?"
+- `application.yml`: `ROOT_ADMIN_PASSWORD_HASH` 하드코딩 기본값 제거 — 미설정 시 앱 시작 실패 (fail-fast)
+
+### Notes
+- `ROOT_ADMIN_PASSWORD_HASH` 환경변수를 반드시 서버에 설정해야 함. 미설정 시 Spring이 placeholder 오류로 기동 불가.
+- `ROOT_ADMIN_EMAIL`은 개인정보가 아닌 시스템 이메일이므로 기본값 유지.
+
+## 2026-07-30 — 초기 관리자 비밀번호 해시 설정
+
+### Changed
+- `application.yml`: `ROOT_ADMIN_PASSWORD_HASH` 기본값을 BCrypt cost=12 해시로 설정
+
+### Notes
+- 해시: `$2a$12$Pr.Q1Rxig2.pwsvv/9r6e.wBtCAdVg2srQbMTRqy4zRPZu/bbMEa6`
+- 운영 환경에서는 `ROOT_ADMIN_PASSWORD_HASH` 환경변수로 별도 해시 주입 권장.
