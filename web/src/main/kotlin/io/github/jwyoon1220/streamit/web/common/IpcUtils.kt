@@ -37,6 +37,7 @@ fun sha256Hex(input: String): String {
 }
 
 fun extractClientIp(request: HttpServletRequest): String =
-    request.getHeader("X-Real-IP")
+    request.getHeader("CF-Connecting-IP")
+        ?: request.getHeader("X-Real-IP")
         ?: request.getHeader("X-Forwarded-For")?.split(",")?.firstOrNull()?.trim()
         ?: request.remoteAddr

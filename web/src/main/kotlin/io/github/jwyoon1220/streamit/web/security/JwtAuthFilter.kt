@@ -30,7 +30,9 @@ class JwtAuthFilter(private val rsaJwtProvider: RsaJwtProvider) : OncePerRequest
                 if (role in ADMIN_ROLES) {
                     val tokenIp = claims["ip"] as? String
                     if (tokenIp != null && tokenIp != extractClientIp(request)) {
-                        response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "IP mismatch")
+                        // IP mismatch: skip setting auth, let Spring Security rules decide
+                        // permitAll paths (static files, public pages) still pass through
+                        filterChain.doFilter(request, response)
                         return
                     }
                 }
